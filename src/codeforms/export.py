@@ -1,4 +1,5 @@
 from enum import Enum
+from html import escape as html_escape
 from typing import Any, Dict
 
 from codeforms.fields import (
@@ -322,6 +323,24 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
         form_group_class = "form-field"
         help_text_class = "help-text"
 
+    # Un campo oculto no lleva label, clases de presentacion ni wrapper: el
+    # <div class="form-group"> reservaba espacio vertical visible por cada
+    # hidden del formulario.
+    if field.field_type_value == "hidden":
+        hidden_attrs = {
+            "id": str(field.id),
+            "name": field.name,
+            "type": "hidden",
+        }
+        hidden_value = field.default_value
+        if hidden_value is None:
+            hidden_value = getattr(field, "value", None)
+        if hidden_value is not None:
+            hidden_attrs["value"] = str(hidden_value)
+        hidden_attrs.update(field.attributes)
+        attrs_str = " ".join(f'{k}="{v}"' for k, v in hidden_attrs.items() if v)
+        return f"<input {attrs_str}>"
+
     skip_label = ["hidden"]
 
     label_html = ""
@@ -422,6 +441,43 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
             '<div class="checkbox-group">' + "".join(checkbox_html_parts) + "</div>"
         )
 
+    # Manejar campos TEXTAREA de manera especial
+    # Un textarea no es un <input>: necesita etiqueta propia y el valor va como
+    # contenido, no como atributo. Renderizarlo como <input type="textarea">
+    # produce un campo de una sola linea (el navegador lo degrada a type="text"),
+    # perdiendo el salto de linea y disparando el submit implicito con Enter.
+    elif field.field_type_value == "textarea":
+        textarea_attrs = {
+            "id": str(field.id),
+            "name": field.name,
+            "class": f"{base_input_class} {field.css_classes or ''}".strip(),
+            "placeholder": field.placeholder or "",
+        }
+
+        for attr_name in ("rows", "cols", "minlength", "maxlength"):
+            attr_value = getattr(field, attr_name, None)
+            if attr_value is not None:
+                textarea_attrs[attr_name] = str(attr_value)
+
+        if field.required:
+            textarea_attrs["required"] = "required"
+
+        if field.readonly:
+            textarea_attrs["readonly"] = "readonly"
+
+        # Agregar atributos personalizados
+        textarea_attrs.update(field.attributes)
+
+        attrs_str = " ".join(f'{k}="{v}"' for k, v in textarea_attrs.items() if v)
+
+        # El contenido se escapa: un valor con "</textarea>" romperia el markup
+        content = field.default_value
+        if content is None:
+            content = getattr(field, "value", None)
+        content_html = html_escape(str(content), quote=False) if content else ""
+
+        input_html = f"<textarea {attrs_str}>{content_html}</textarea>"
+
     # Manejar campos normales (input)
     else:
         attributes = {
@@ -437,6 +493,9 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
 
         if field.required:
             attributes["required"] = "required"
+
+        if field.readonly:
+            attributes["readonly"] = "readonly"
 
         if field.default_value is not None:
             attributes["value"] = str(field.default_value)
