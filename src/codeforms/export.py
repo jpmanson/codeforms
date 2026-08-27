@@ -1,6 +1,8 @@
+import json
+import re
 from enum import Enum
 from html import escape as html_escape
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from codeforms.fields import (
     CheckboxField,
@@ -32,92 +34,279 @@ class ExportFormat(Enum):
     JSON_SCHEMA = "json_schema"
 
 
-def generate_validation_code(form, output_format: str) -> str:
-    """Genera el código de validación en Javascript"""
-    if output_format == "html":
-        validation_code = f"""
+def html_text(value: Any) -> str:
+    """Escapa un valor para usarlo como contenido de texto en el HTML."""
+    if value is None:
+        return ""
+    return html_escape(str(value), quote=False)
+
+
+def html_attr(value: Any) -> str:
+    """Escapa un valor para usarlo dentro de un atributo HTML entrecomillado."""
+    if value is None:
+        return ""
+    return html_escape(str(value), quote=True)
+
+
+def attrs_to_str(attributes: Dict[str, Any]) -> str:
+    """Serializa un diccionario de atributos, escapando los valores.
+
+    Los valores vacios se omiten, igual que antes; el nombre del atributo se
+    filtra para que un dato externo no pueda inyectar atributos nuevos.
+    """
+    parts = []
+    for key, value in attributes.items():
+        if not value:
+            continue
+        safe_key = re.sub(r"[^A-Za-z0-9_:.-]", "", str(key))
+        if not safe_key:
+            continue
+        parts.append(f'{safe_key}="{html_attr(value)}"')
+    return " ".join(parts)
+
+
+_JS_RESERVED = {
+    "break", "case", "catch", "class", "const", "continue", "debugger",
+    "default", "delete", "do", "else", "enum", "export", "extends", "false",
+    "finally", "for", "function", "if", "implements", "import", "in",
+    "instanceof", "interface", "let", "new", "null", "package", "private",
+    "protected", "public", "return", "static", "super", "switch", "this",
+    "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield",
+}
+
+_SUPPORTED_JS_RULES = ("min", "max", "minlength", "maxlength", "regex")
+
+_VALIDATION_RUNTIME = r"""
         <script>
-        function validate_{form.name}(form) {{
-            let errors = [];
-            let validated_data = {{}};
+        (function () {
+            var FORM_ID = __FORM_ID__;
+            var RULES = __RULES__;
+            var FIX_ERRORS = __FIX_ERRORS__;
 
-            {js_generate_field_validations(form)}
+            // Lee el valor de un campo cubriendo los casos donde .value no
+            // alcanza: grupos de radios/checkboxes (form.elements devuelve una
+            // coleccion) y selects multiples.
+            function collectValue(form, name) {
+                var el = form.elements[name];
+                if (!el) return null;
 
-            if (errors.length > 0) {{
-                alert('{t("export.fix_errors")}\\n' + errors.join('\\n'));
-                return false;
-            }}
-            return true;
-        }}
+                if (!el.tagName) {
+                    var values = [];
+                    for (var i = 0; i < el.length; i++) {
+                        var item = el[i];
+                        if (item.type === "checkbox" || item.type === "radio") {
+                            if (item.checked) values.push(item.value);
+                        } else if (item.value !== "") {
+                            values.push(item.value);
+                        }
+                    }
+                    return values;
+                }
 
-        document.getElementById('{form.name}').onsubmit = function(e) {{
-            return validate_{form.name}(this);
-        }};
+                if (el.type === "checkbox") {
+                    return el.checked ? (el.value || "on") : "";
+                }
+                if (el.type === "radio") {
+                    return el.checked ? el.value : "";
+                }
+                if (el.tagName === "SELECT" && el.multiple) {
+                    var selected = [];
+                    for (var j = 0; j < el.options.length; j++) {
+                        if (el.options[j].selected) {
+                            selected.push(el.options[j].value);
+                        }
+                    }
+                    return selected;
+                }
+                return el.value;
+            }
+
+            function isEmpty(value) {
+                if (value === null || value === undefined) return true;
+                if (Object.prototype.toString.call(value) === "[object Array]") {
+                    return value.length === 0;
+                }
+                return String(value).replace(/^\s+|\s+$/g, "") === "";
+            }
+
+            function validate(form) {
+                var errors = [];
+                var data = {};
+
+                for (var i = 0; i < RULES.length; i++) {
+                    var rule = RULES[i];
+                    var value = collectValue(form, rule.name);
+
+                    // El campo no esta en el DOM (paso de wizard sin renderizar,
+                    // campo oculto por visible_when): no se valida.
+                    if (value === null) continue;
+
+                    if (rule.required && isEmpty(value)) {
+                        errors.push(rule.requiredMessage);
+                        continue;
+                    }
+
+                    if (isEmpty(value)) {
+                        data[rule.name] = value;
+                        continue;
+                    }
+
+                    var isArray =
+                        Object.prototype.toString.call(value) === "[object Array]";
+                    var text = isArray ? value.join(",") : String(value);
+                    var number = parseFloat(text);
+
+                    for (var j = 0; j < rule.checks.length; j++) {
+                        var check = rule.checks[j];
+                        var failed = false;
+
+                        if (check.type === "min") {
+                            failed = !isNaN(number) && number < Number(check.value);
+                        } else if (check.type === "max") {
+                            failed = !isNaN(number) && number > Number(check.value);
+                        } else if (check.type === "minlength") {
+                            failed = text.length < Number(check.value);
+                        } else if (check.type === "maxlength") {
+                            failed = text.length > Number(check.value);
+                        } else if (check.type === "regex") {
+                            try {
+                                failed = !new RegExp(check.value).test(text);
+                            } catch (e) {
+                                failed = false;
+                            }
+                        }
+
+                        if (failed) errors.push(check.message);
+                    }
+
+                    data[rule.name] = value;
+                }
+
+                if (errors.length > 0) {
+                    window.alert(FIX_ERRORS + "\n" + errors.join("\n"));
+                    return false;
+                }
+
+                form.codeformsValidatedData = data;
+                return true;
+            }
+
+            function attach() {
+                var form = document.getElementById(FORM_ID);
+                if (!form) return;
+                // Evita duplicar el listener si el script se inyecta dos veces.
+                if (form.getAttribute("data-codeforms-validation")) return;
+                form.setAttribute("data-codeforms-validation", "attached");
+                form.addEventListener("submit", function (event) {
+                    if (!validate(form)) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                });
+            }
+
+            window.codeformsValidate = window.codeformsValidate || {};
+            window.codeformsValidate[FORM_ID] = function () {
+                var form = document.getElementById(FORM_ID);
+                return form ? validate(form) : false;
+            };
+__ALIAS__
+            if (document.readyState === "loading") {
+                document.addEventListener("DOMContentLoaded", attach);
+            } else {
+                attach();
+            }
+        })();
         </script>
         """
-        return validation_code
-    return ""
 
 
-def js_generate_field_validations(form) -> str:
-    """Genera el código JavaScript para validar cada campo"""
-    validations = []
+def js_identifier(name) -> Optional[str]:
+    """Devuelve `name` como identificador JS valido, o None si no puede serlo."""
+    if not name:
+        return None
+    identifier = re.sub(r"[^A-Za-z0-9_$]", "_", str(name))
+    if not re.match(r"^[A-Za-z_$]", identifier):
+        return None
+    if identifier in _JS_RESERVED:
+        return None
+    return identifier
 
-    # Usar form.fields que devuelve la lista plana de todos los campos
+
+def js_validation_rules(form) -> list:
+    """Traduce las reglas de validacion del formulario a datos serializables.
+
+    Se emiten como JSON y las evalua un runtime generico. Antes se generaba una
+    linea de codigo por campo (`let {field.name} = ...`), lo que producia JS
+    invalido en cuanto un nombre de campo no era un identificador JS valido.
+    """
+    rules = []
     for field in form.fields:
-        field_validation = f"""
-            // Validación para {field.name}
-            let {field.name} = form.elements['{field.name}'].value;
-        """
+        checks = [
+            {
+                "type": rule.type,
+                "value": rule.value,
+                "message": rule.message
+                or t("export.field_required", label=field.label),
+            }
+            for rule in field.validation_rules
+            if rule.type in _SUPPORTED_JS_RULES
+        ]
 
-        if field.required:
-            field_validation += f"""
-            if (!{field.name}) {{
-                errors.push('{t("export.field_required", label=field.label)}');
-            }}
-            """
+        if not field.required and not checks:
+            continue
 
-        for rule in field.validation_rules:
-            if rule.type == "min":
-                field_validation += f"""
-                if ({field.name} && {field.name} < {rule.value}) {{
-                    errors.push('{rule.message}');
-                }}
-                """
-            elif rule.type == "max":
-                field_validation += f"""
-                if ({field.name} && {field.name} > {rule.value}) {{
-                    errors.push('{rule.message}');
-                }}
-                """
-            elif rule.type == "regex":
-                field_validation += f"""
-                if ({field.name} && !new RegExp('{rule.value}').test({field.name})) {{
-                    errors.push('{rule.message}');
-                }}
-                """
-            elif rule.type == "minlength":
-                field_validation += f"""
-                if ({field.name} && {field.name}.length < {rule.value}) {{
-                    errors.push('{rule.message}');
-                }}
-                """
-            elif rule.type == "maxlength":
-                field_validation += f"""
-                if ({field.name} && {field.name}.length > {rule.value}) {{
-                    errors.push('{rule.message}');
-                }}
-                """
+        rules.append(
+            {
+                "name": field.name,
+                "required": bool(field.required),
+                "requiredMessage": t("export.field_required", label=field.label),
+                "checks": checks,
+            }
+        )
+    return rules
 
-        field_validation += f"""
-            if (!errors.length) {{
-                validated_data['{field.name}'] = {field.name};
-            }}
-        """
 
-        validations.append(field_validation)
+def generate_validation_code(form, output_format: str, form_id=None) -> str:
+    """Genera el codigo de validacion en Javascript.
 
-    return "\n".join(validations)
+    Se emite para todos los formatos HTML (plano y Bootstrap 4/5). Antes solo
+    se generaba para "html", por lo que ningun consumidor de Bootstrap tenia
+    validacion del lado del cliente.
+    """
+    if output_format not in (
+        ExportFormat.HTML.value,
+        ExportFormat.BOOTSTRAP4.value,
+        ExportFormat.BOOTSTRAP5.value,
+    ):
+        return ""
+
+    rules = js_validation_rules(form)
+    if not rules:
+        return ""
+
+    # El id del elemento es el que se uso al exportar el HTML; `form.name` no
+    # sirve como selector porque no es lo que va en el atributo id.
+    element_id = str(form_id) if form_id else str(form.id)
+
+    alias_name = js_identifier(form.name)
+    if alias_name:
+        # Compatibilidad con la API anterior: validate_<nombre_del_form>(form)
+        alias = (
+            f"            window.validate_{alias_name} = function (form) {{\n"
+            f"                form = form || document.getElementById(FORM_ID);\n"
+            f"                return form ? validate(form) : false;\n"
+            f"            }};"
+        )
+    else:
+        alias = ""
+
+    return (
+        _VALIDATION_RUNTIME.replace("__FORM_ID__", json.dumps(element_id))
+        .replace("__RULES__", json.dumps(rules, ensure_ascii=False))
+        .replace("__FIX_ERRORS__", json.dumps(t("export.fix_errors")))
+        .replace("__ALIAS__", alias)
+    )
 
 
 def field_exporter(field: FormFieldBase, output_format: str, **kwargs) -> str:
@@ -171,7 +360,7 @@ def group_to_html(group, **kwargs) -> str:
     fieldset_attrs.update(group.attributes)
 
     # Generar string de atributos
-    attrs_str = " ".join(f'{k}="{v}"' for k, v in fieldset_attrs.items() if v)
+    attrs_str = attrs_to_str(fieldset_attrs)
 
     # Generar HTML de los campos dentro del grupo
     fields_html = "\n".join(field_to_html(field, **kwargs) for field in group.fields)
@@ -180,11 +369,13 @@ def group_to_html(group, **kwargs) -> str:
     description_html = ""
     if group.description:
         desc_class = "text-muted small mb-3" if is_bootstrap else "group-description"
-        description_html = f'<p class="{desc_class}">{group.description}</p>'
+        description_html = (
+            f'<p class="{desc_class}">{html_text(group.description)}</p>'
+        )
 
     # Construir el HTML del fieldset
     html = f"<fieldset {attrs_str}>"
-    html += f'<legend class="{legend_class}">{group.title}</legend>'
+    html += f'<legend class="{legend_class}">{html_text(group.title)}</legend>'
     html += description_html
     html += fields_html
     html += "</fieldset>"
@@ -221,7 +412,7 @@ def step_to_html(step, **kwargs) -> str:
     }
     step_attrs.update(step.attributes)
 
-    attrs_str = " ".join(f'{k}="{v}"' for k, v in step_attrs.items() if v)
+    attrs_str = attrs_to_str(step_attrs)
 
     # Generar HTML del contenido (campos y/o grupos)
     content_html_parts = []
@@ -236,10 +427,12 @@ def step_to_html(step, **kwargs) -> str:
     description_html = ""
     if step.description:
         desc_class = "text-muted mb-3" if is_bootstrap else "step-description"
-        description_html = f'<p class="{desc_class}">{step.description}</p>'
+        description_html = (
+            f'<p class="{desc_class}">{html_text(step.description)}</p>'
+        )
 
     html = f"<section {attrs_str}>"
-    html += f'<h2 class="{title_class}">{step.title}</h2>'
+    html += f'<h2 class="{title_class}">{html_text(step.title)}</h2>'
     html += description_html
     html += content_html
     html += "</section>"
@@ -271,7 +464,7 @@ def form_to_html(form: Form, **kwargs) -> str:
     if is_wizard:
         attributes["data-wizard"] = "true"
 
-    attrs_str = " ".join(f'{k}="{v}"' for k, v in attributes.items() if v)
+    attrs_str = attrs_to_str(attributes)
 
     # Generar HTML para cada elemento del contenido (campos, grupos o steps)
     content_html_parts = []
@@ -338,7 +531,7 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
         if hidden_value is not None:
             hidden_attrs["value"] = str(hidden_value)
         hidden_attrs.update(field.attributes)
-        attrs_str = " ".join(f'{k}="{v}"' for k, v in hidden_attrs.items() if v)
+        attrs_str = attrs_to_str(hidden_attrs)
         return f"<input {attrs_str}>"
 
     skip_label = ["hidden"]
@@ -347,11 +540,12 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
     if field.field_type_value not in skip_label:
         label_class = "form-label" if is_bootstrap else ""
         label_html = (
-            f'<label class="{label_class}" for="{field.id}">{field.label}</label>'
+            f'<label class="{label_class}" for="{field.id}">'
+            f"{html_text(field.label)}</label>"
         )
 
     help_html = (
-        f'<small class="{help_text_class}">{field.help_text}</small>'
+        f'<small class="{help_text_class}">{html_text(field.help_text)}</small>'
         if field.help_text
         else ""
     )
@@ -373,7 +567,7 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
         # Agregar atributos personalizados
         select_attrs.update(field.attributes)
 
-        attrs_str = " ".join(f'{k}="{v}"' for k, v in select_attrs.items() if v)
+        attrs_str = attrs_to_str(select_attrs)
 
         # Generar opciones
         options_html = ""
@@ -381,7 +575,8 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
             for option in field.options:
                 selected = 'selected="selected"' if option.selected else ""
                 options_html += (
-                    f'<option value="{option.value}" {selected}>{option.label}</option>'
+                    f'<option value="{html_attr(option.value)}" {selected}>'
+                    f"{html_text(option.label)}</option>"
                 )
 
         input_html = f"<select {attrs_str}>{options_html}</select>"
@@ -405,9 +600,10 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
                 if field.required:
                     radio_attrs["required"] = "required"
 
-                attrs_str = " ".join(f'{k}="{v}"' for k, v in radio_attrs.items() if v)
+                attrs_str = attrs_to_str(radio_attrs)
                 radio_label = (
-                    f'<label for="{field.id}_{option.value}">{option.label}</label>'
+                    f'<label for="{html_attr(f"{field.id}_{option.value}")}">'
+                    f"{html_text(option.label)}</label>"
                 )
                 radio_html_parts.append(f"<input {attrs_str}>{radio_label}")
 
@@ -431,9 +627,10 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
             if field.required:
                 checkbox_attrs["required"] = "required"
 
-            attrs_str = " ".join(f'{k}="{v}"' for k, v in checkbox_attrs.items() if v)
+            attrs_str = attrs_to_str(checkbox_attrs)
             checkbox_label = (
-                f'<label for="{field.id}_{option.value}">{option.label}</label>'
+                f'<label for="{html_attr(f"{field.id}_{option.value}")}">'
+                f"{html_text(option.label)}</label>"
             )
             checkbox_html_parts.append(f"<input {attrs_str}>{checkbox_label}")
 
@@ -468,7 +665,7 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
         # Agregar atributos personalizados
         textarea_attrs.update(field.attributes)
 
-        attrs_str = " ".join(f'{k}="{v}"' for k, v in textarea_attrs.items() if v)
+        attrs_str = attrs_to_str(textarea_attrs)
 
         # El contenido se escapa: un valor con "</textarea>" romperia el markup
         content = field.default_value
@@ -512,7 +709,7 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
         attributes.update(field.attributes)
 
         # Convertir atributos a string
-        attrs_str = " ".join(f'{k}="{v}"' for k, v in attributes.items() if v)
+        attrs_str = attrs_to_str(attributes)
         input_html = f"<input {attrs_str}>"
 
     return (
@@ -530,7 +727,7 @@ def exporter(form: Form, output_format: str, **kwargs) -> dict:
         actual_kwargs["output_format"] = output_format
         export_result["output"] = form_to_html(form, **actual_kwargs)
         export_result["javascript_validation_code"] = generate_validation_code(
-            form, output_format
+            form, output_format, form_id=actual_kwargs.get("id")
         )
 
     return export_result
