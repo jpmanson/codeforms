@@ -1,6 +1,68 @@
+<div align="center">
+
 # codeforms
 
-A Python library for dynamically creating, validating, and rendering web forms using [Pydantic](https://docs.pydantic.dev/).
+**Forms as data. Define once in Python or JSON — validate on the backend, render on the frontend.**
+
+[![PyPI version](https://img.shields.io/pypi/v/codeforms.svg)](https://pypi.org/project/codeforms/)
+[![Python versions](https://img.shields.io/pypi/pyversions/codeforms.svg)](https://pypi.org/project/codeforms/)
+[![Tests](https://github.com/jpmanson/codeforms/actions/workflows/tests.yml/badge.svg)](https://github.com/jpmanson/codeforms/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Built on Pydantic v2](https://img.shields.io/badge/built%20on-Pydantic%20v2-e92063.svg)](https://docs.pydantic.dev/)
+
+</div>
+
+---
+
+## Why codeforms?
+
+Traditional form libraries (Django Forms, WTForms) define forms as **Python classes**. A new form — or a change to an existing one — means a code change, a review and a deploy.
+
+codeforms defines forms as **data**: a Pydantic model that round-trips losslessly to JSON. The same definition can be stored in a database, edited by a non-developer in a form builder, versioned per tenant, and shipped at runtime — while still giving you strict server-side validation and real Pydantic models.
+
+```text
+                        ┌──────────────────────┐
+  Python  ──────────▶   │                      │  ──────▶  HTML (plain / BS4 / BS5)
+                        │        Form          │  ──────▶  JSON Schema (draft-07)
+  JSON / DB  ───────▶   │   (single source     │  ──────▶  Client-side JS validation
+                        │     of truth)        │  ──────▶  Pydantic model (server-side)
+  Form builder  ────▶   │                      │  ──────▶  JSON / dict
+                        └──────────────────────┘
+```
+
+### What you get
+
+| | |
+|---|---|
+| 🗃️ **Forms as data** | Full JSON round-trip. Store definitions in a DB, version them, ship them at runtime — no redeploy to change a form. |
+| 🛡️ **One source of truth** | The same definition drives server validation, HTML rendering, JSON Schema and client-side JS checks. They cannot drift apart. |
+| ⚡ **Pydantic v2 native** | `FormDataValidator.create_model()` builds a real Pydantic model — drops straight into FastAPI, Flask, Litestar or any typed backend. |
+| 🔀 **Dynamic logic built in** | Conditional visibility (`visible_when`), dependent options and multi-step wizards — declarative, serializable, and opt-in. |
+| 🌍 **i18n out of the box** | English and Spanish included; register any locale at runtime. Validation messages follow the active locale. |
+| 🧩 **Extensible by design** | Register your own field types with `register_field_type()` — no core changes, full serialization support. |
+| 🔗 **Interoperable** | JSON Schema draft-07 export works with [React JSON Schema Form](https://github.com/rjsf-team/react-jsonschema-form), [Angular Formly](https://formly.dev/) and any JSON Schema validator. |
+| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. 248 tests in CI. |
+
+### Where it fits
+
+- **Low-code / form builders** — persist user-designed forms as JSON and validate submissions safely.
+- **BPM & workflow engines** — dynamic task forms (approvals, intake, review steps) defined per process, in the spirit of [Camunda form-js](https://bpmn.io/toolkit/form-js/).
+- **Multi-tenant SaaS** — each customer gets a different form without a branch, a build or a deploy.
+- **Surveys, intake and onboarding flows** — multi-step wizards with conditional branching.
+- **Headless APIs** — serve `json_schema` to a React/Vue frontend and validate the same contract server-side.
+
+### Compared to
+
+| | codeforms | Django Forms / WTForms | Pydantic alone | React JSON Schema Form |
+|---|---|---|---|---|
+| Runtime-definable (no deploy) | ✅ | ❌ | ❌ | ✅ |
+| Server-side validation | ✅ | ✅ | ✅ | ❌ |
+| HTML rendering | ✅ | ✅ | ❌ | ✅ (frontend only) |
+| JSON Schema export | ✅ | ❌ | ⚠️ partial | — (consumes it) |
+| Conditional visibility / wizards | ✅ | ❌ | ❌ | ⚠️ limited |
+| Framework-agnostic | ✅ | ❌ | ✅ | ❌ |
+
+---
 
 ## Installation
 
@@ -18,7 +80,7 @@ Requires Python 3.9+.
 
 ## Quick Start
 
-### Creating a Form
+### 1. Define a form
 
 Everything starts with the `Form` class. A form is defined with a name and a list of fields.
 
@@ -30,10 +92,35 @@ form = Form(
     fields=[
         TextField(name="full_name", label="Full Name", required=True),
         EmailField(name="email", label="Email", required=True),
-        NumberField(name="age", label="Age"),
+        NumberField(name="age", label="Age", min_value=18),
     ]
 )
 ```
+
+### 2. Validate submitted data
+
+```python
+from codeforms import FormDataValidator
+
+Model = FormDataValidator.create_model(form)
+user = Model.model_validate({"full_name": "Ada", "email": "ada@example.com", "age": 36})
+```
+
+### 3. Render it
+
+```python
+html = form.export("html_bootstrap5", submit=True)["output"]
+schema = form.export("json_schema")["output"]
+```
+
+### 4. Store it and bring it back
+
+```python
+raw = form.to_json()          # persist anywhere: DB, S3, a config repo
+form = Form.loads(raw)        # lossless round-trip, including custom field types
+```
+
+That last step is the whole point: the form is data, not code.
 
 ### The `Form` Class
 
@@ -41,10 +128,13 @@ The `Form` class is the main container for your form structure.
 
 - `id` — Auto-generated UUID.
 - `name` — Form name (used in HTML export and validation).
-- `fields` — A list of field objects (e.g. `TextField`, `EmailField`).
+- `fields` — A list of field objects (e.g. `TextField`, `EmailField`). Always returns a **flat** list, even for grouped or stepped forms.
+- `content` — The structured list of fields, `FieldGroup`s and `FormStep`s.
 - `css_classes` — Optional CSS classes for the `<form>` tag.
 - `version` — Form version number.
 - `attributes` — Dictionary of additional HTML attributes for the `<form>` tag.
+
+> **Backward compatibility:** `Form` accepts both `fields=` and `content=`. Legacy payloads load unchanged, and `.fields` always gives you the flat view.
 
 ## Field Types
 
@@ -60,6 +150,7 @@ All fields inherit from `FormFieldBase` and share these common attributes:
 - `css_classes` — CSS classes for the field element.
 - `readonly` — Whether the field is read-only.
 - `attributes` — Additional HTML attributes for the `<input>` tag.
+- `visible_when` — Optional list of `VisibilityRule` (see [Conditional Visibility](#conditional-visibility)).
 
 ### Available Fields
 
@@ -76,6 +167,7 @@ All fields inherit from `FormFieldBase` and share these common attributes:
   - `options`: List of `SelectOption(value="...", label="...")`.
   - `multiple`: Enables multi-select.
   - `min_selected`, `max_selected`: Selection count limits (multi-select only).
+  - `dependent_options`: See [Dependent Options](#dependent-options).
 - **`RadioField`** — Radio buttons (`<input type="radio">`).
   - `options`: List of `SelectOption`.
   - `inline`: Display options inline.
@@ -87,12 +179,25 @@ All fields inherit from `FormFieldBase` and share these common attributes:
   - `accept`: Accepted file types (e.g. `"image/*,.pdf"`).
   - `multiple`: Allow multiple file uploads.
 - **`HiddenField`** — Hidden field (`<input type="hidden">`).
+- **`UrlField`** — URL input (`<input type="url">`).
+  - `minlength`, `maxlength`: Min/max text length.
+- **`TextareaField`** — Multi-line text (`<textarea>`).
+  - `rows`, `minlength`, `maxlength`.
 - **`ListField`** — Array of primitive values.
   - `item_type`: Primitive type for each item (`text`, `number`, `email`, `url`, `date`).
   - `min_items`, `max_items`: List size limits.
 - **`ObjectListField`** — Array of homogeneous objects validated against nested subfields.
   - `fields`: List of subfields that define each object shape.
   - `min_items`, `max_items`: List size limits.
+
+### Containers
+
+- **`FieldGroup`** — Groups fields into a titled section (`<fieldset>` / `<legend>` in HTML export).
+  - `title`, `description`, `fields`.
+  - `collapsible`, `collapsed`: Collapsible section metadata for your frontend.
+- **`FormStep`** — A wizard step; see [Multi-Step Wizard Forms](#multi-step-wizard-forms).
+
+Fields inside containers are always reachable through the flat `form.fields` view.
 
 ### `ObjectListField`
 
@@ -234,7 +339,7 @@ print(dict_output)
 | `json` | JSON representation of the form |
 | `dict` | Python dictionary representation |
 
-HTML export can also generate a `<script>` block for basic client-side validation.
+HTML export can also generate a `<script>` block for basic client-side validation, derived from the same field constraints used on the server — so the two can't drift apart. All rendered values are HTML-escaped.
 
 ### JSON Schema Export
 
@@ -443,6 +548,8 @@ print(result["errors"][0]["message"])  # "El campo name es requerido"
 See [`examples/i18n_usage.py`](examples/i18n_usage.py) for a full working example.
 
 ## Dynamic Forms
+
+All dynamic behavior below is **opt-in and additive**: forms without dynamic metadata behave exactly as before, and every new JSON key is optional.
 
 ### Conditional Visibility
 
@@ -657,6 +764,63 @@ for name, classes in sorted(get_registered_field_types().items()):
 
 See [`examples/custom_fields.py`](examples/custom_fields.py) for a full working example.
 
+---
+
+## Compatibility Guarantees
+
+codeforms takes backward compatibility seriously:
+
+- Existing usage — `Form(fields=[...])`, `form.fields`, `validate_data()`, `validate_form_data()`, current HTML output — keeps working without code changes.
+- New schema keys are **additive and optional**; previously serialized forms load unchanged.
+- Dynamic behavior (visibility, dependent options, wizards) is **disabled by default** and enabled explicitly.
+- Legacy paths get a deprecation warning for at least one minor release before removal in a major release.
+
+## Examples
+
+| Example | Shows |
+|---|---|
+| [`basic_usage.py`](examples/basic_usage.py) | Defining, validating and exporting a form |
+| [`conditional_visibility.py`](examples/conditional_visibility.py) | `visible_when` rules and dynamic validation |
+| [`dependent_options.py`](examples/dependent_options.py) | Option sets driven by another field |
+| [`wizard_form.py`](examples/wizard_form.py) | Multi-step forms and per-step validation |
+| [`custom_fields.py`](examples/custom_fields.py) | Registering your own field types |
+| [`i18n_usage.py`](examples/i18n_usage.py) | Locales and custom translations |
+
+## Roadmap
+
+- [x] Internationalization (`en` / `es` / runtime-registered locales)
+- [x] Custom field type registry
+- [x] Conditional visibility, dependent options, multi-step wizards
+- [x] JSON Schema (draft-07) export
+- [ ] Frontend-friendly dict export optimized for React/Vue
+- [ ] Richer HTML export: `aria-*` accessibility attributes, Tailwind support
+- [ ] FastAPI integration (`FormDependency`)
+- [ ] Django bridge (convert to/from a Django `Form`)
+- [ ] Import **from** JSON Schema and from Camunda / form-js schemas
+- [ ] PDF export
+
+See [`todo/TODO.md`](todo/TODO.md) for the detailed plan.
+
+## Development
+
+```bash
+# Install in editable mode with dev extras
+pip install -e ".[dev]"
+
+# Run the test suite
+pytest -q
+
+# Lint and format
+ruff check src/ tests/ examples/ --fix
+ruff format src/ tests/ examples/
+```
+
+Tests run on Python 3.11 and 3.12 in CI.
+
+## Contributing
+
+Issues and pull requests are welcome. Please add tests for any behavior change, and keep the compatibility guarantees above in mind.
+
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
