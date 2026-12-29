@@ -15,7 +15,7 @@ from codeforms import (
     SelectOption,
     TextField,
     ValidationRule,
-    validate_form_data,
+    validate_submission,
 )
 
 
@@ -155,7 +155,7 @@ if __name__ == "__main__":
     }
 
     print("\n=== Validating valid data ===")
-    result = validate_form_data(form, valid_data)
+    result = validate_submission(form, valid_data)
     if result["success"]:
         print("Success:", result["message"])
         print("Validated data:", result["data"])
@@ -164,7 +164,7 @@ if __name__ == "__main__":
         print("Errors:", result["errors"])
 
     print("\n=== Validating invalid data ===")
-    result = validate_form_data(form, invalid_data)
+    result = validate_submission(form, invalid_data)
     if result["success"]:
         print("Success:", result["message"])
         print("Validated data:", result["data"])
@@ -180,7 +180,7 @@ if __name__ == "__main__":
     form_imported = Form.loads(form_json)
     print(form_imported)
 
-    result = validate_form_data(form_imported, valid_data)
+    result = validate_submission(form_imported, valid_data)
     if result["success"]:
         print("Success:", result["message"])
         print("Validated data:", result["data"])
@@ -214,5 +214,5 @@ if __name__ == "__main__":
 
     # Validate data
     test_data = {"name": "John Doe", "email": "john@example.com"}
-    result = contact_form.validate_data(test_data)
+    result = validate_submission(contact_form, test_data)
     print(result)

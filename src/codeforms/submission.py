@@ -1,7 +1,7 @@
 """Validación de los datos enviados con un formulario.
 
 ``validate_submission`` es el punto de entrada para un servidor. Un formulario común se
-valida como siempre (``validate_form_data``). Uno con ``strict=True`` se valida con todo lo
+valida como siempre: tipos, opciones y límites básicos. Uno con ``strict=True`` se valida con todo lo
 que declara: visibilidad, patrones, largos, fechas, cantidades y listas de objetos.
 """
 
@@ -9,10 +9,19 @@ import json
 import math
 import re
 from datetime import date, datetime, time
-from typing import Any, Dict, List, Optional, Set, Tuple
+from fractions import Fraction
+from typing import Any, Dict, List, Optional, Set, Tuple, Type, Union
 
-from codeforms.fields import FormFieldBase
-from codeforms.forms import Form, evaluate_visibility, validate_form_data
+from pydantic import BaseModel, ValidationError, create_model, model_validator
+from pydantic_core import PydanticCustomError
+
+from codeforms.fields import FormFieldBase, SelectOption, initial_choices
+from codeforms.forms import (
+    Form,
+    _validate_all_fields,
+    _validate_visible_fields,
+    evaluate_visibility,
+)
 from codeforms.i18n import t
 
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -24,14 +33,28 @@ class _Invalid(ValueError):
     """El valor no es del tipo del campo."""
 
 
-def validate_submission(form: Form, data: Dict[str, Any]) -> Dict[str, Any]:
-    """Valida los datos enviados. Devuelve ``success``, ``data``, ``errors`` y ``message``.
+def validate_submission(
+    form: Form,
+    data: Dict[str, Any],
+    step: Optional[int] = None,
+    respect_visibility: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Valida los datos enviados. Devuelve siempre ``success``, ``data`` (None si hay
+    errores), ``errors`` y ``message``.
+
+    ``step`` valida solo ese paso de un wizard. ``respect_visibility`` omite los campos
+    ocultos: es lo normal en un formulario estricto y al validar un paso; en los demás hay
+    que pedirlo.
 
     En un formulario estricto, ``data`` trae los valores con su tipo (número, booleano,
     lista) y no incluye los campos vacíos, ocultos ni de solo lectura: un campo de solo
     lectura muestra un dato, y lo que llegue para él no es confiable.
     """
-    return validate_form_data(form, data)  # si es estricto, usa validate_strict
+    if step is None and not form.strict and not respect_visibility:
+        result = _validate_all_fields(form, data)
+    else:
+        result = _validate_visible_fields(form, data, respect_visibility is not False, step)
+    return {"data": None, "errors": [], **result}
 
 
 def validate_strict(
@@ -67,6 +90,37 @@ def is_multiple(field: FormFieldBase) -> bool:
     return field.field_type_value == "select" and field.multiple
 
 
+def available_options(
+    field: FormFieldBase, values: Dict[str, Any]
+) -> List[SelectOption]:
+    """Opciones que se pueden elegir según ``dependent_options``."""
+    config = field.dependent_options
+    if config is None:
+        return field.options
+    parent = values.get(config.depends_on)
+    options: Dict[str, SelectOption] = {}
+    for item in parent if isinstance(parent, list) else [parent]:
+        key = str(item).lower() if isinstance(item, bool) else str(item)
+        for option in config.options_map.get(key, []) if item is not None else []:
+            options.setdefault(option.value, option)
+    return list(options.values())
+
+
+def _parent_values(
+    fields: List[FormFieldBase], values: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Un campo de solo lectura vale lo que muestra el formulario, no lo que se envió."""
+    result = {}
+    for field in fields:
+        value = values[field.name]
+        if field.readonly:
+            value = field.default_value
+            if hasattr(field, "options"):
+                value = sorted(initial_choices(field))
+        result[field.name] = value
+    return result
+
+
 def _validate_fields(
     fields: List[FormFieldBase],
     data: Dict[str, Any],
@@ -84,17 +138,23 @@ def _validate_fields(
             values[field.name] = None
 
     result, errors = {}, []
-    for field in _visible_fields(fields, values) if respect_visibility else fields:
+    shown = _visible_fields(fields, values) if respect_visibility else fields
+    parents = _parent_values(shown, values)
+    for field in shown:
         if only is not None and field.name not in only:
             continue
         if field.readonly or field.field_type_value == "content":
             continue
         path = prefix + field.name
         value = values[field.name]
+        options = (
+            available_options(field, parents) if hasattr(field, "options") else None
+        )
         if field.name in invalid:
             errors.append({"field": path, "message": invalid[field.name]})
         elif is_empty(value) or (value is False and field.required):
-            if field.required:
+            # Sin opciones para lo elegido en el otro campo no hay nada que completar
+            if field.required and (options or not field.dependent_options):
                 name = field.label or field.name
                 errors.append(
                     {"field": path, "message": t("field.required_named", name=name)}
@@ -115,7 +175,7 @@ def _validate_fields(
             )
             result[field.name] = rows
         else:
-            errors.extend({"field": path, "message": m} for m in _check(field, value))
+            errors.extend({"field": path, "message": m} for m in _check(field, value, options))
             result[field.name] = value
     return result, errors
 
@@ -194,12 +254,27 @@ def _check_count(field: FormFieldBase, value: list) -> List[str]:
     return errors
 
 
-def _check(field: FormFieldBase, value: Any) -> List[str]:
+def _length(value: Any) -> int:
+    """Un navegador envía cada salto de línea como dos caracteres, pero cuenta uno."""
+    return len(value.replace("\r\n", "\n") if isinstance(value, str) else value)
+
+
+def _off_step(field: FormFieldBase, value: Any) -> bool:
+    """Con fracciones: 0.3 es múltiplo de 0.1, aunque no lo sea en punto flotante."""
+    if not field.step or field.step < 0:
+        return False
+    distance = Fraction(str(value)) - Fraction(str(field.min_value or 0))
+    return distance % Fraction(str(field.step)) != 0
+
+
+def _check(
+    field: FormFieldBase, value: Any, options: Optional[List[SelectOption]] = None
+) -> List[str]:
     kind = field.field_type_value
     errors = []
 
-    if hasattr(field, "options"):
-        valid = {option.value for option in field.options}
+    if options is not None:
+        valid = {option.value for option in options}
         unknown = set(value if isinstance(value, list) else [value]) - valid
         if unknown:
             errors.append(t("select.invalid_options"))
@@ -222,6 +297,8 @@ def _check(field: FormFieldBase, value: Any) -> List[str]:
             errors.append(t("number.min_value", min=format_number(field.min_value)))
         if field.max_value is not None and value > field.max_value:
             errors.append(t("number.max_value", max=format_number(field.max_value)))
+        if _off_step(field, value):
+            errors.append(step_message(field))
 
     elif kind == "email" and not _EMAIL.fullmatch(value):
         errors.append(t("email.invalid"))
@@ -242,9 +319,9 @@ def _check(field: FormFieldBase, value: Any) -> List[str]:
     if isinstance(value, str):
         minimum = getattr(field, "minlength", None)
         maximum = getattr(field, "maxlength", None)
-        if minimum is not None and len(value) < minimum:
+        if minimum is not None and _length(value) < minimum:
             errors.append(t("text.minlength", min=minimum))
-        if maximum is not None and len(value) > maximum:
+        if maximum is not None and _length(value) > maximum:
             errors.append(t("text.maxlength", max=maximum))
         pattern = getattr(field, "pattern", None)
         if pattern and not re.match(pattern, value):
@@ -270,9 +347,9 @@ def _fails(rule: Any, value: Any) -> bool:
     if rule.type == "regex":
         return re.search(str(rule.value), str(value)) is None
     if rule.type == "minlength":
-        return len(value) < int(rule.value)
+        return _length(value) < int(rule.value)
     if rule.type == "maxlength":
-        return len(value) > int(rule.value)
+        return _length(value) > int(rule.value)
     if rule.type in ("min", "max"):
         try:
             number, limit = float(value), float(rule.value)
@@ -284,3 +361,74 @@ def _fails(rule: Any, value: Any) -> bool:
 
 def format_number(value: float) -> str:
     return str(int(value)) if float(value).is_integer() else str(value)
+
+
+def step_message(field: FormFieldBase) -> str:
+    return t(
+        "number.step",
+        step=format_number(field.step),
+        min=format_number(field.min_value or 0),
+    )
+
+
+def strict_model(form: Form) -> Type[BaseModel]:
+    """Modelo Pydantic que valida con ``validate_strict``. Los campos que pueden faltar
+    (opcionales, condicionales o de solo lectura) valen None."""
+
+    def check_form(cls: Any, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        result = validate_strict(form, data)
+        if not result["errors"]:
+            return result["data"]
+        raise ValidationError.from_exception_data(
+            cls.__name__,
+            [
+                {
+                    # El mensaje va como dato: puede tener llaves
+                    "type": PydanticCustomError(
+                        "form_error", "{message}", {"message": error["message"]}
+                    ),
+                    "loc": _location(error["field"]),
+                    "input": data.get(_location(error["field"])[0]),
+                }
+                for error in result["errors"]
+            ],
+        )
+
+    definitions: Dict[str, Any] = {}
+    for field in form.fields:
+        if field.field_type_value == "content":
+            continue
+        always = field.required and not (
+            field.visible_when or field.readonly or field.dependent_options
+        )
+        kind = _python_type(field)
+        definitions[field.name] = (kind, ...) if always else (Optional[kind], None)
+    return create_model(
+        f"Dynamic{form.name.title()}Data",
+        __validators__={
+            "check_form": model_validator(mode="before")(classmethod(check_form))
+        },
+        **definitions,
+    )
+
+
+def _python_type(field: FormFieldBase) -> Any:
+    kind = field.field_type_value
+    if kind == "object-list":
+        return List[Dict[str, Any]]
+    if kind == "list":
+        return List[Any]
+    if is_multiple(field):
+        return List[str]
+    types = {"checkbox": bool, "number": Union[int, float], "date": date}
+    return types.get(kind, Any if kind in ("file", "hidden") else str)
+
+
+def _location(path: str) -> Tuple[Union[str, int], ...]:
+    """``items[0].nombre`` como ("items", 0, "nombre")."""
+    match = re.fullmatch(r"(.+?)\[(\d+)\]\.(.+)", path)
+    if not match:
+        return (path,)
+    return (match.group(1), int(match.group(2)), *_location(match.group(3)))

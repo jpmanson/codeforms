@@ -11,11 +11,30 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from codeforms.export import ExportFormat, attrs_to_str, html_attr, html_text
-from codeforms.fields import FormFieldBase, SelectField
+from codeforms.fields import (
+    FormFieldBase,
+    SelectField,
+    SelectOption,
+    initial_choices,
+    initially_checked,
+    input_text,
+)
 from codeforms.i18n import t
-from codeforms.submission import format_number, is_empty, is_multiple
+from codeforms.submission import format_number, is_empty, is_multiple, step_message
 
-_TRUE_VALUES = {True, "on", "true", "True", "1", 1}
+
+def _all_options(field: FormFieldBase) -> List[SelectOption]:
+    """También las que dependen de otro campo: el JavaScript deja las que corresponden."""
+    options = {option.value: option for option in field.options}
+    if field.dependent_options:
+        for dependent in field.dependent_options.options_map.values():
+            for option in dependent:
+                options.setdefault(option.value, option)
+    return list(options.values())
+
+
+def _to_json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, default=input_text)
 
 
 def strict_field_to_html(field: FormFieldBase, output_format: str) -> str:
@@ -42,9 +61,10 @@ def strict_field_to_html(field: FormFieldBase, output_format: str) -> str:
     label_css = "form-label" if is_bs5 else ""
 
     if kind == "checkbox" and not is_multiple(field):
-        checked = field.checked or field.default_value in _TRUE_VALUES
+        checked = initially_checked(field)
         body = _choice("checkbox", field, str(field.id), field.value, label, checked)
     elif kind == "radio" or (kind == "checkbox" and is_multiple(field)):
+        chosen = initial_choices(field)
         choices = "".join(
             _choice(
                 kind,
@@ -52,9 +72,9 @@ def strict_field_to_html(field: FormFieldBase, output_format: str) -> str:
                 f"{field.id}_{index}",
                 option.value,
                 html_text(option.label),
-                option.selected,
+                option.value in chosen,
             )
-            for index, option in enumerate(field.options)
+            for index, option in enumerate(_all_options(field))
         )
         role = "radiogroup" if kind == "radio" else "group"
         body = (
@@ -107,16 +127,22 @@ def _control(field: FormFieldBase, is_bs5: bool) -> str:
             attributes["class"] = "form-select"
         attributes["multiple"] = "multiple" if field.multiple else ""
         attributes["disabled"] = "disabled" if field.readonly else ""
+        all_options = _all_options(field)
+        chosen = initial_choices(field)
         options = [
             f'<option value="{html_attr(option.value)}"'
-            f"{' selected' if option.selected else ''}>{html_text(option.label)}</option>"
-            for option in field.options
+            f"{' selected' if option.value in chosen else ''}>{html_text(option.label)}</option>"
+            for option in all_options
         ]
         # Sin esto el navegador deja elegida la primera opción sin que nadie la elija
-        has_choice = any(option.selected or option.value == "" for option in field.options)
-        if not field.multiple and not has_choice:
+        has_blank = any(option.value == "" for option in all_options)
+        has_choice = any(option.value in chosen for option in all_options)
+        # Si las opciones cambian, la elegida puede desaparecer: siempre lleva una vacía
+        needs_blank = field.dependent_options is not None or not has_choice
+        if not field.multiple and not has_blank and needs_blank:
             placeholder = field.placeholder or t("export.select_placeholder")
-            options.insert(0, f'<option value="" selected>{html_text(placeholder)}</option>')
+            selected = "" if has_choice else " selected"
+            options.insert(0, f'<option value=""{selected}>{html_text(placeholder)}</option>')
         return f"<select {attrs_to_str(attributes)}>{''.join(options)}</select>"
 
     attributes["readonly"] = "readonly" if field.readonly else ""
@@ -125,8 +151,8 @@ def _control(field: FormFieldBase, is_bs5: bool) -> str:
         attributes[name] = "" if value is None else str(value)
     value = field.default_value
     if isinstance(value, (list, dict)):
-        value = json.dumps(value, ensure_ascii=False)
-    text = "" if value is None else str(value)
+        value = _to_json(value)
+    text = "" if value is None else input_text(value)
 
     if kind == "textarea":
         return f"<textarea {attrs_to_str(attributes)}>{html_text(text)}</textarea>"
@@ -152,17 +178,30 @@ def _object_list(field: FormFieldBase, is_bs5: bool) -> str:
     if is_empty(value):
         value = [{} for _ in range(field.min_items or 0)]
     if not isinstance(value, str):
-        value = json.dumps(value, ensure_ascii=False)
+        value = _to_json(value)
     cells = []
     for sub in field.fields:
         if sub.field_type_value == "content":
-            cells.append(f'<div class="col-12">{markdown_to_html(sub.content)}</div>')
+            cells.append(
+                f'<div class="col-12" data-cf-cell="{html_attr(sub.name)}">'
+                f"{markdown_to_html(sub.content)}</div>"
+            )
             continue
         if sub.field_type_value in ("radio", "checkbox") and hasattr(sub, "options"):
             # Dentro de una fila, una lista desplegable ocupa menos y no comparte nombre
             multiple = is_multiple(sub)
             sub = SelectField(
-                **sub.model_dump(include={"id", "name", "label", "required", "readonly"}),
+                **sub.model_dump(
+                    include={
+                        "id",
+                        "name",
+                        "label",
+                        "required",
+                        "readonly",
+                        "default_value",
+                        "dependent_options",
+                    }
+                ),
                 options=sub.options,
                 multiple=multiple,
             )
@@ -174,7 +213,7 @@ def _object_list(field: FormFieldBase, is_bs5: bool) -> str:
                 str(sub.id),
                 sub.value,
                 html_text(sub.label or sub.name) + mark,
-                sub.checked,
+                initially_checked(sub),
             )
         else:
             control = (
@@ -184,7 +223,9 @@ def _object_list(field: FormFieldBase, is_bs5: bool) -> str:
         control = control.replace(
             f'name="{html_attr(sub.name)}"', f'data-cf-sub="{html_attr(sub.name)}"', 1
         )
-        cells.append(f'<div class="col">{control}</div>')
+        cells.append(
+            f'<div class="col" data-cf-cell="{html_attr(sub.name)}">{control}</div>'
+        )
     remove = (
         ""
         if field.readonly
@@ -302,6 +343,15 @@ def _field_config(field: FormFieldBase) -> Dict[str, Any]:
     add("max_selected", "maxcount", "select.max_selected", "max")
     add("min_items", "mincount", "list.min_items", "min")
     add("max_items", "maxcount", "list.max_items", "max")
+    if getattr(field, "step", None):
+        checks.append(
+            {
+                "type": "step",
+                "value": field.step,
+                "base": field.min_value or 0,
+                "message": step_message(field),
+            }
+        )
     pattern = getattr(field, "pattern", None)
     if pattern:
         checks.append(
@@ -321,6 +371,12 @@ def _field_config(field: FormFieldBase) -> Dict[str, Any]:
         "checks": checks,
         "visibleWhen": [rule.model_dump() for rule in field.visible_when or []],
     }
+    if field.dependent_options and hasattr(field, "options"):
+        config["dependsOn"] = field.dependent_options.depends_on
+        config["optionsMap"] = {
+            key: [{"value": o.value, "label": o.label} for o in options]
+            for key, options in field.dependent_options.options_map.items()
+        }
     if kind == "object-list":
         config["fields"] = [_field_config(sub) for sub in field.fields]
     return config

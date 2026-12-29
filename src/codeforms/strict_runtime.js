@@ -59,10 +59,92 @@ function (config) {
     }
   }
 
-  function check(field, value) {
+  // Opciones que se pueden elegir según otro campo; null si no depende de ninguno
+  function available(field, values) {
+    if (!field.optionsMap) return null;
+    var seen = {};
+    var result = [];
+    [].concat(values[field.dependsOn]).forEach(function (parent) {
+      if (parent === null || parent === undefined) return;
+      var key = String(parent);
+      if (!Object.prototype.hasOwnProperty.call(field.optionsMap, key)) return;
+      field.optionsMap[key].forEach(function (option) {
+        if (Object.prototype.hasOwnProperty.call(seen, option.value)) return;
+        seen[option.value] = true;
+        result.push(option);
+      });
+    });
+    return result;
+  }
+
+  // Deja solo las opciones disponibles. Conserva lo elegido si todavía se puede elegir.
+  function applyOptions(options, elements) {
+    var first = elements[0];
+    if (!options || !first) return;
+    var key = JSON.stringify(options);
+    if (first.cfOptions === key) return;
+    first.cfOptions = key;
+    if (first.tagName === "SELECT") {
+      var chosen = Array.from(first.selectedOptions).map(function (o) { return o.value; });
+      var values = options.map(function (option) { return option.value; });
+      Array.from(first.options).forEach(function (option) {
+        if (option.value !== "" || first.multiple || values.indexOf("") !== -1) option.remove();
+      });
+      options.forEach(function (option) {
+        var isChosen = chosen.indexOf(option.value) !== -1;
+        first.add(new Option(option.label, option.value, false, isChosen));
+      });
+      return;
+    }
+    elements.forEach(function (el) {
+      var option = options.filter(function (o) { return o.value === el.value; })[0];
+      var item = el.closest(".form-check");
+      if (!option) el.checked = false;
+      else item.querySelector("label").textContent = option.label;
+      item.style.display = option ? "" : "none";
+    });
+  }
+
+  // Un campo oculto cuenta como vacío para los que dependen de él
+  function visibleValues(fields, elementsOf) {
+    var all = {};
+    fields.forEach(function (field) { all[field.name] = parse(field, elementsOf(field)); });
+    var visible = Object.keys(all);
+    for (var i = 0; i <= fields.length; i++) {
+      var shown = {};
+      visible.forEach(function (name) { shown[name] = all[name]; });
+      var current = fields.filter(function (field) {
+        return field.visibleWhen.every(function (rule) { return holds(rule, shown); });
+      }).map(function (field) { return field.name; });
+      if (current.join("\n") === visible.join("\n")) break;
+      visible = current;
+    }
+    var values = {};
+    visible.forEach(function (name) { values[name] = all[name]; });
+    return values;
+  }
+
+  // Cambiar las opciones de un campo puede cambiar su valor, y con él otros campos
+  function settle(fields, elementsOf) {
+    var values = visibleValues(fields, elementsOf);
+    for (var i = 0; i <= fields.length; i++) {
+      fields.forEach(function (field) {
+        applyOptions(available(field, values), elementsOf(field));
+      });
+      var next = visibleValues(fields, elementsOf);
+      var isStable = JSON.stringify(next) === JSON.stringify(values);
+      values = next;
+      if (isStable) break;
+    }
+    return values;
+  }
+
+  function check(field, value, values) {
     if (typeof value === "number" && isNaN(value)) return config.messages.number;
     if (isEmpty(value) || (value === false && field.required)) {
-      return field.required ? field.requiredMessage : null;
+      // Sin opciones para lo elegido en el otro campo no hay nada que completar
+      var options = available(field, values);
+      return field.required && (!options || options.length) ? field.requiredMessage : null;
     }
     if (field.type === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
       return config.messages.email;
@@ -74,6 +156,11 @@ function (config) {
       switch (rule.type) {
         case "min": failed = Number(value) < Number(rule.value); break;
         case "max": failed = Number(value) > Number(rule.value); break;
+        case "step":
+          var steps = (Number(value) - rule.base) / rule.value;
+          // Más allá de la precisión del navegador, lo controla el servidor
+          failed = Math.abs(steps) < 1e9 && Math.abs(steps - Math.round(steps)) > 1e-6;
+          break;
         case "mindate": failed = value < rule.value; break;
         case "maxdate": failed = value > rule.value; break;
         case "minlength": case "mincount": failed = value.length < Number(rule.value); break;
@@ -111,27 +198,8 @@ function (config) {
       });
     }
 
-    // Un campo oculto cuenta como vacío para los que dependen de él
-    function visibleValues() {
-      var all = {};
-      config.fields.forEach(function (field) { all[field.name] = parse(field, elementsOf(field)); });
-      var visible = Object.keys(all);
-      for (var i = 0; i <= config.fields.length; i++) {
-        var shown = {};
-        visible.forEach(function (name) { shown[name] = all[name]; });
-        var current = config.fields.filter(function (field) {
-          return field.visibleWhen.every(function (rule) { return holds(rule, shown); });
-        }).map(function (field) { return field.name; });
-        if (current.join("\n") === visible.join("\n")) break;
-        visible = current;
-      }
-      var values = {};
-      visible.forEach(function (name) { values[name] = all[name]; });
-      return values;
-    }
-
     function refresh() {
-      var values = visibleValues();
+      var values = settle(config.fields, elementsOf);
       config.fields.forEach(function (field) {
         var wrapper = wrappers[field.name];
         if (!wrapper || !field.visibleWhen.length) return;
@@ -171,11 +239,21 @@ function (config) {
         });
       }
 
+      // Muestra lo que corresponde en la fila y devuelve los valores visibles
+      function refreshRow(row) {
+        var values = settle(field.fields, function (sub) { return controls(row, sub); });
+        row.querySelectorAll("[data-cf-cell]").forEach(function (cell) {
+          cell.style.display = cell.getAttribute("data-cf-cell") in values ? "" : "none";
+        });
+        return values;
+      }
+
       function save() {
         store.value = JSON.stringify(Array.from(rows.children).map(function (row) {
           var data = {};
+          var values = refreshRow(row);
           field.fields.forEach(function (sub) {
-            var value = parse(sub, controls(row, sub));
+            var value = values[sub.name];
             if (typeof value === "number" && isNaN(value)) value = "?";
             // Un entero más grande pierde dígitos como número: se envía como se escribió
             else if (Math.abs(value) > Number.MAX_SAFE_INTEGER && sub.type === "number") {
@@ -213,8 +291,10 @@ function (config) {
       list.cfErrors = function () {
         var message = null;
         Array.from(rows.children).forEach(function (row, index) {
+          var values = refreshRow(row);
           field.fields.forEach(function (sub) {
-            var error = sub.readonly ? null : check(sub, parse(sub, controls(row, sub)));
+            if (sub.readonly || !(sub.name in values)) return;
+            var error = check(sub, values[sub.name], values);
             if (error && !message) message = (index + 1) + ": " + error;
           });
         });
@@ -244,7 +324,7 @@ function (config) {
       config.fields.forEach(function (field) {
         var wrapper = wrappers[field.name];
         if (!(field.name in values) || !wrapper || field.type === "content") return;
-        var error = field.readonly ? null : check(field, values[field.name]);
+        var error = field.readonly ? null : check(field, values[field.name], values);
         if (!error && !field.readonly && field.type === "object-list") {
           error = wrapper.querySelector("[data-cf-list]").cfErrors();
         }

@@ -17,7 +17,7 @@ from codeforms import (
     register_locale,
     set_locale,
     t,
-    validate_form_data,
+    validate_submission,
 )
 
 
@@ -50,16 +50,16 @@ def example_default_locale():
     form = create_sample_form()
 
     # Missing required fields
-    result = validate_form_data(form, {})
+    result = validate_submission(form, {})
     print(f"Validation message: {result['message']}")
     print(f"Error: {result['errors'][0]['message']}")
 
     # Invalid email
-    result = validate_form_data(form, {"name": "Alice", "email": "bad"})
+    result = validate_submission(form, {"name": "Alice", "email": "bad"})
     print(f"Email error: {result['errors'][0]['message']}")
 
     # Number out of range
-    result = validate_form_data(form, {"name": "Alice", "email": "a@b.com", "age": 10})
+    result = validate_submission(form, {"name": "Alice", "email": "a@b.com", "age": 10})
     print(f"Age error: {result['errors'][0]['message']}")
     print()
 
@@ -72,14 +72,14 @@ def example_spanish_locale():
 
     form = create_sample_form()
 
-    result = validate_form_data(form, {})
+    result = validate_submission(form, {})
     print(f"Validation message: {result['message']}")
     print(f"Error: {result['errors'][0]['message']}")
 
-    result = validate_form_data(form, {"name": "Ana", "email": "bad"})
+    result = validate_submission(form, {"name": "Ana", "email": "bad"})
     print(f"Email error: {result['errors'][0]['message']}")
 
-    result = validate_form_data(form, {"name": "Ana", "email": "a@b.com", "age": 10})
+    result = validate_submission(form, {"name": "Ana", "email": "a@b.com", "age": 10})
     print(f"Age error: {result['errors'][0]['message']}")
 
     set_locale("en")  # Restore default
@@ -109,15 +109,15 @@ def example_register_custom_locale():
 
     form = create_sample_form()
 
-    result = validate_form_data(form, {})
+    result = validate_submission(form, {})
     print(f"Validation message: {result['message']}")
     print(f"Error: {result['errors'][0]['message']}")
 
-    result = validate_form_data(form, {"name": "João", "email": "bad"})
+    result = validate_submission(form, {"name": "João", "email": "bad"})
     print(f"Email error: {result['errors'][0]['message']}")
 
     # Key not in 'pt' catalog → falls back to English
-    result = validate_form_data(
+    result = validate_submission(
         form,
         {
             "name": "João",

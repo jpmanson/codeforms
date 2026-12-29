@@ -1,6 +1,7 @@
 import json
 import operator
 import re
+import warnings
 from typing import Any, Type
 
 from pydantic import ConfigDict, EmailStr
@@ -97,7 +98,12 @@ class Form(BaseModel):
         return self
 
     def validate_data(self, data: Dict[str, Any]) -> Dict[str, Any]:
-        """Valida todos los campos del formulario y retorna el resultado"""
+        """Valida todos los campos del formulario y retorna el resultado.
+
+        Obsoleto: usar ``validate_submission``, con ``strict=True`` en el formulario para
+        controlar también los patrones.
+        """
+        _warn_deprecated("Form.validate_data()")
         if self.strict:
             from codeforms.submission import validate_strict
 
@@ -266,9 +272,29 @@ class Form(BaseModel):
         return self.export(output_format="json").get("output")
 
     def set_default_values(self, data: Dict[str, Any]) -> "Form":
-        """Establece los valores por defecto para los campos del formulario"""
+        """Establece los valores iniciales de los campos, por ejemplo para editar datos.
+
+        Un campo que no está en ``data`` queda sin ``default_value``. Si es de opciones o
+        una casilla, conserva lo que tenía marcado; en un formulario estricto también se
+        desmarca, porque ``validate_submission`` no devuelve los campos vacíos.
+        """
         for field in self.fields:
             field.default_value = data.get(field.name)
+            if field.name not in data and not self.strict:
+                continue
+            if hasattr(field, "options"):
+                chosen = (
+                    initial_choices(field) if field.default_value is not None else set()
+                )
+                # Copias: varios campos pueden compartir las mismas opciones
+                field.options = [
+                    option.model_copy(update={"selected": option.value in chosen})
+                    for option in field.options
+                ]
+            elif hasattr(field, "checked"):
+                field.checked = field.default_value is not None and initially_checked(
+                    field
+                )
         return self
 
     def get_steps(self) -> List[FormStep]:
@@ -303,9 +329,7 @@ class Form(BaseModel):
             raise ValueError(
                 t("wizard.invalid_step_index", index=step_index, max=len(steps) - 1)
             )
-        return validate_form_data_dynamic(
-            self, data, respect_visibility=respect_visibility, current_step=step_index
-        )
+        return _validate_visible_fields(self, data, respect_visibility, step_index)
 
     def validate_all_steps(
         self, data: Dict[str, Any], respect_visibility: bool = True
@@ -317,7 +341,7 @@ class Form(BaseModel):
         """
         steps = self.get_steps()
         if not steps:
-            return validate_form_data_dynamic(self, data, respect_visibility)
+            return _validate_visible_fields(self, data, respect_visibility)
 
         all_errors = []
         step_errors = {}
@@ -333,7 +357,7 @@ class Form(BaseModel):
 
         if self.strict:
             # Incluye los campos que están fuera de los pasos
-            result = validate_form_data_dynamic(self, data, respect_visibility)
+            result = _validate_visible_fields(self, data, respect_visibility)
             all_errors = result["errors"]
             all_validated_data = result["data"]
 
@@ -352,6 +376,13 @@ class Form(BaseModel):
 class FormDataValidator:
     @staticmethod
     def create_model(form: Form) -> Type[BaseModel]:
+        """Modelo Pydantic con los campos del formulario. El de un formulario estricto
+        aplica las mismas reglas que ``validate_submission``."""
+        if form.strict:
+            from codeforms.submission import strict_model
+
+            return strict_model(form)
+
         fields = {}
         annotations = {}
         validations = {}
@@ -519,10 +550,10 @@ def _validate_list_field_value(field: ListField, field_value: Any, field_path: O
         return None, [_make_error(field_name, t("select.value_must_be_list"))]
 
     if field.min_items is not None and len(field_value) < field.min_items:
-        return None, [_make_error(field_name, f"Expected at least {field.min_items} items")]
+        return None, [_make_error(field_name, t("list.expected_min", min=field.min_items))]
 
     if field.max_items is not None and len(field_value) > field.max_items:
-        return None, [_make_error(field_name, f"Expected at most {field.max_items} items")]
+        return None, [_make_error(field_name, t("list.expected_max", max=field.max_items))]
 
     validated_items = []
     errors = []
@@ -542,10 +573,10 @@ def _validate_object_list_field_value(field: ObjectListField, field_value: Any, 
         return None, [_make_error(field_name, t("select.value_must_be_list"))]
 
     if field.min_items is not None and len(field_value) < field.min_items:
-        return None, [_make_error(field_name, f"Expected at least {field.min_items} items")]
+        return None, [_make_error(field_name, t("list.expected_min", min=field.min_items))]
 
     if field.max_items is not None and len(field_value) > field.max_items:
-        return None, [_make_error(field_name, f"Expected at most {field.max_items} items")]
+        return None, [_make_error(field_name, t("list.expected_max", max=field.max_items))]
 
     allowed_fields = {subfield.name for subfield in field.fields}
     validated_items = []
@@ -554,12 +585,12 @@ def _validate_object_list_field_value(field: ObjectListField, field_value: Any, 
     for index, item in enumerate(field_value):
         item_path = f"{field_name}[{index}]"
         if not isinstance(item, dict):
-            errors.append(_make_error(item_path, "Each item must be an object"))
+            errors.append(_make_error(item_path, t("list.item_must_be_object")))
             continue
 
         extra_fields = sorted(set(item.keys()) - allowed_fields)
         if extra_fields:
-            errors.append(_make_error(item_path, f"Unknown fields: {', '.join(extra_fields)}"))
+            errors.append(_make_error(item_path, t("list.unknown_fields", names=", ".join(extra_fields))))
 
         validated_item = {}
         item_errors = []
@@ -584,7 +615,21 @@ def _validate_object_list_field_value(field: ObjectListField, field_value: Any, 
     return (validated_items if not errors else None), errors
 
 
+def _warn_deprecated(name: str) -> None:
+    warnings.warn(
+        f"{name} is deprecated: use validate_submission()",
+        DeprecationWarning,
+        stacklevel=3,
+    )
+
+
 def validate_form_data(form: Form, data: Dict[str, Any]) -> Dict[str, Any]:
+    """Obsoleta: usar ``validate_submission``."""
+    _warn_deprecated("validate_form_data()")
+    return _validate_all_fields(form, data)
+
+
+def _validate_all_fields(form: Form, data: Dict[str, Any]) -> Dict[str, Any]:
     if form.strict:
         from codeforms.submission import validate_strict
 
@@ -784,13 +829,22 @@ def validate_form_data_dynamic(
     respect_visibility: bool = True,
     current_step: Optional[int] = None,
 ) -> Dict[str, Any]:
+    """Obsoleta: usar ``validate_submission`` con ``step`` y ``respect_visibility``."""
+    _warn_deprecated("validate_form_data_dynamic()")
+    return _validate_visible_fields(form, data, respect_visibility, current_step)
+
+
+def _validate_visible_fields(
+    form: "Form",
+    data: Dict[str, Any],
+    respect_visibility: bool = True,
+    current_step: Optional[int] = None,
+) -> Dict[str, Any]:
     """Validación dinámica con soporte para visible_when y steps.
 
-    A diferencia de validate_form_data(), esta función:
+    A diferencia de _validate_all_fields(), esta función:
     - respect_visibility=True: Omite campos ocultos por visible_when.
     - current_step: Si se especifica, solo valida campos de ese paso.
-
-    Las funciones legacy (validate_form_data, validate_data) NO se modifican.
 
     Args:
         form: Formulario a validar.
