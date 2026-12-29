@@ -11,7 +11,7 @@ el mismo ``.form``, incluidos los identificadores.
 
 import json
 import re
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Set, Union
 from uuid import NAMESPACE_URL, uuid5
 
 from pydantic import BaseModel, ValidationError
@@ -44,7 +44,7 @@ from codeforms.i18n import get_messages
 
 PHONE_PATTERN = r"^\+[0-9]{7,15}$"
 _KEY = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
-_NO_DATA = {"text", "separator", "spacer", "button"}
+_MAX_DEPTH = 50  # componentes dentro de componentes
 # Propiedades personalizadas que completan lo que form-js no tiene; el resto va a attributes
 _OWN_PROPERTIES = {"placeholder", "rows", "type"}
 # Cambian el resultado y no tienen equivalente
@@ -81,6 +81,7 @@ class _Importer:
         self.messages = {**get_messages("en"), **get_messages(locale)}
         self.issues: List[FormJsIssue] = []
         self.namespace = ""
+        self.notes: Set[str] = set()
 
     def text(self, code: str, **values: Any) -> str:
         return self.messages[code].format(**values)
@@ -104,7 +105,7 @@ class _Importer:
         if isinstance(schema, str):
             try:
                 schema = json.loads(schema)
-            except ValueError:
+            except (ValueError, RecursionError):
                 schema = None
         if not isinstance(schema, dict) or not _is_component_list(schema.get("components")):
             self.report({}, "formjs.not_a_form")
@@ -112,7 +113,7 @@ class _Importer:
 
         form_id = str(schema.get("id") or name or "form")
         self.namespace = f"form-js:{form_id}:{action or ''}"
-        content = self._content(schema["components"], [], 0)
+        content = self._content(self._clean(schema["components"]), [], 0)
         fields = []  # un object-list también tiene ``fields``, pero es un campo
         for item in content:
             fields += item.fields if isinstance(item, FieldGroup) else [item]
@@ -141,6 +142,33 @@ class _Importer:
         return uuid5(NAMESPACE_URL, f"{self.namespace}:{name}")
 
     # --- Estructura ---
+
+    def _clean(self, components: List[dict], depth: int = 0) -> List[dict]:
+        """Informa y descarta lo que no tiene la forma esperada, para no fallar después."""
+        result = []
+        for component in components:
+            component = dict(component)
+            for name in ("conditional", "validate", "properties", "appearance"):
+                if component.get(name) is not None and not isinstance(component[name], dict):
+                    self._malformed(component, name)
+                    component[name] = None
+            if component.get("values") is not None and not _is_component_list(component["values"]):
+                self._malformed(component, "values")
+                component["values"] = None
+            if component.get("type") is not None and not isinstance(component["type"], str):
+                self._malformed(component, "type")
+                continue
+            children = component.get("components")
+            if _is_component_list(children):
+                if depth >= _MAX_DEPTH:
+                    self._malformed(component, "components")
+                    children = []
+                component["components"] = self._clean(children, depth + 1)
+            result.append(component)
+        return result
+
+    def _malformed(self, component: dict, name: str) -> None:
+        self.report(component, "formjs.invalid_value", error=f"'{name}'")
 
     def _content(
         self, components: List[dict], inherited: List[VisibilityRule], depth: int
@@ -228,7 +256,12 @@ class _Importer:
                 self.report(component, "formjs.expression", property=name)
 
     def _note(self, component: dict, text: str, rules: List[VisibilityRule]) -> ContentField:
-        key = re.sub(r"\W", "_", str(component.get("id") or len(self.issues)))
+        base = re.sub(r"\W", "_", str(component.get("id") or component.get("type")))
+        key, count = base, 1
+        while key in self.notes:
+            count += 1
+            key = f"{base}_{count}"
+        self.notes.add(key)
         return ContentField(
             id=self._id(f"content:{key}"),
             name=f"_content_{key}",
@@ -385,21 +418,33 @@ class _Importer:
         if not _is_component_list(children):
             raise ValueError(self.text("formjs.not_a_form"))
         fields = []
-        for child in _flatten(children):
-            if (child.get("conditional") or {}).get("hide"):
-                self.report(child, "formjs.condition_in_list")
-            if child.get("type") in _NO_DATA:
-                continue
-            if child.get("type") in ("dynamiclist", "filepicker"):
-                self.report(child, "formjs.unsupported_component", type=child["type"])
-                continue
-            field = self._field(child, [], f"{common['name']}.")
-            if field is not None:
-                fields.append(field)
+        self._list_fields(children, f"{common['name']}.", fields)
         if component.get("allowAddRemove") is False:
             self.report(component, "formjs.unsupported_property", property="allowAddRemove")
         rows = _as_int(component.get("defaultRepetitions")) or 0
         return ObjectListField(**common, fields=fields, default_value=[{}] * rows or None)
+
+    def _list_fields(
+        self, components: List[dict], prefix: str, fields: List[FormFieldBase]
+    ) -> None:
+        """Los grupos no existen dentro de una fila: quedan su título y sus campos."""
+        for child in components:
+            if (child.get("conditional") or {}).get("hide"):
+                self.report(child, "formjs.condition_in_list")
+            if child.get("type") in ("dynamiclist", "filepicker"):
+                self.report(child, "formjs.unsupported_component", type=child["type"])
+            elif child.get("type") == "group":
+                self._check_common(child)
+                if not _is_component_list(child.get("components")):
+                    self.report(child, "formjs.not_a_form")
+                    continue
+                if child.get("label"):
+                    fields.append(self._note(child, f"### {child['label']}", []))
+                self._list_fields(child["components"], prefix, fields)
+            else:
+                field = self._field(child, [], prefix)
+                if field is not None:
+                    fields.append(field)
 
 
 _BUILDERS = {
@@ -415,17 +460,6 @@ _BUILDERS = {
     "filepicker": _Importer._file,
     "dynamiclist": _Importer._list,
 }
-
-
-def _flatten(components: List[dict]) -> List[dict]:
-    result = []
-    for component in components:
-        inner = component.get("components")
-        if component.get("type") == "group" and _is_component_list(inner):
-            result += _flatten(inner)
-        else:
-            result.append(component)
-    return result
 
 
 def _match_option_types(rule: VisibilityRule, fields: Dict[str, FormFieldBase]) -> None:

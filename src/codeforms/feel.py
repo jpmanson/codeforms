@@ -21,6 +21,10 @@ _FLIPPED = {"<": ">", ">": "<", "<=": ">=", ">=": "<=", "=": "=", "!=": "!="}
 _OPERATORS = {"=": "equals", "!=": "not_equals", ">": "gt", ">=": "gte", "<": "lt", "<=": "lte"}
 _OPPOSITE = {"=": "!=", "!=": "=", ">": "<=", "<=": ">", "<": ">=", ">=": "<"}
 _WORDS = {"true": True, "false": False, "null": None}
+# Límites para que una expresión ajena no agote la memoria ni la pila
+_MAX_TOKENS = 2000
+_MAX_DEPTH = 50
+_MAX_CLAUSES = 256
 _KEYWORDS = {"and", "or", "not", "in", *_WORDS}
 
 
@@ -62,7 +66,10 @@ class _Parser:
                 raise FeelError("feel.unexpected", text[position:].strip()[:20])
             self.tokens.append((match.lastgroup, match.group(match.lastgroup)))
             position = match.end()
+            if len(self.tokens) > _MAX_TOKENS:
+                raise FeelError("feel.too_complex")
         self.index = 0
+        self.depth = 0
 
     def parse(self) -> tuple:
         tree = self._or()
@@ -86,10 +93,14 @@ class _Parser:
         return token
 
     def _or(self) -> tuple:
+        self.depth += 1
+        if self.depth > _MAX_DEPTH:
+            raise FeelError("feel.too_complex")
         items = [self._and()]
         while self._peek() == "or":
             self._next()
             items.append(self._and())
+        self.depth -= 1
         return items[0] if len(items) == 1 else ("or", items)
 
     def _and(self) -> tuple:
@@ -187,6 +198,9 @@ def _clauses(tree: tuple, truth: bool, negated: bool) -> Clauses:
             return [clause for part in parts for clause in part]
         result: Clauses = [[]]
         for part in parts:
+            # Cada "o" entre condiciones compuestas multiplica las cláusulas
+            if len(result) * len(part) > _MAX_CLAUSES:
+                raise FeelError("feel.too_complex")
             result = [left + right for left in result for right in part]
         return result
 

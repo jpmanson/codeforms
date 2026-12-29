@@ -9,13 +9,14 @@ import json
 import math
 import re
 from datetime import date, datetime, time
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from codeforms.fields import FormFieldBase
 from codeforms.forms import Form, evaluate_visibility, validate_form_data
 from codeforms.i18n import t
 
 _EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+_INTEGER = re.compile(r"[+-]?[0-9]{1,400}")
 _TRUE_VALUES = {"on", "true", "1"}
 
 
@@ -30,10 +31,21 @@ def validate_submission(form: Form, data: Dict[str, Any]) -> Dict[str, Any]:
     lista) y no incluye los campos vacíos, ocultos ni de solo lectura: un campo de solo
     lectura muestra un dato, y lo que llegue para él no es confiable.
     """
-    if not form.strict:
-        return validate_form_data(form, data)
+    return validate_form_data(form, data)  # si es estricto, usa validate_strict
 
-    values, errors = _validate_fields(form.fields, data)
+
+def validate_strict(
+    form: Form,
+    data: Dict[str, Any],
+    only: Optional[List[FormFieldBase]] = None,
+    respect_visibility: bool = True,
+) -> Dict[str, Any]:
+    """Valida un formulario estricto. ``only`` limita el resultado a esos campos, por ejemplo
+    los de un paso: las condiciones igual pueden depender de los demás."""
+    names = None if only is None else {field.name for field in only}
+    values, errors = _validate_fields(
+        form.fields, data, only=names, respect_visibility=respect_visibility
+    )
     return {
         "success": not errors,
         "data": None if errors else values,
@@ -56,7 +68,11 @@ def is_multiple(field: FormFieldBase) -> bool:
 
 
 def _validate_fields(
-    fields: List[FormFieldBase], data: Dict[str, Any], prefix: str = ""
+    fields: List[FormFieldBase],
+    data: Dict[str, Any],
+    prefix: str = "",
+    only: Optional[Set[str]] = None,
+    respect_visibility: bool = True,
 ) -> Tuple[Dict[str, Any], List[dict]]:
     values: Dict[str, Any] = {}
     invalid: Dict[str, str] = {}
@@ -68,7 +84,9 @@ def _validate_fields(
             values[field.name] = None
 
     result, errors = {}, []
-    for field in _visible_fields(fields, values):
+    for field in _visible_fields(fields, values) if respect_visibility else fields:
+        if only is not None and field.name not in only:
+            continue
         if field.readonly or field.field_type_value == "content":
             continue
         path = prefix + field.name
@@ -85,7 +103,10 @@ def _validate_fields(
             rows = []
             for index, row in enumerate(value):
                 row_values, row_errors = _validate_fields(
-                    field.fields, row, f"{path}[{index}]."
+                    field.fields,
+                    row,
+                    f"{path}[{index}].",
+                    respect_visibility=respect_visibility,
                 )
                 rows.append(row_values)
                 errors.extend(row_errors)
@@ -149,10 +170,14 @@ def _parse(field: FormFieldBase, raw: Any) -> Any:
     if kind == "number":
         try:
             number = float(raw)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise _Invalid(t("number.invalid"))
         if isinstance(raw, bool) or not math.isfinite(number):
             raise _Invalid(t("number.invalid"))
+        if isinstance(raw, int):
+            return raw
+        if isinstance(raw, str) and _INTEGER.fullmatch(raw.strip()):
+            return int(raw)  # float pierde dígitos a partir de 2**53
         return int(number) if number.is_integer() else number
 
     if isinstance(raw, (list, dict)) and kind != "file":

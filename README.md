@@ -658,7 +658,7 @@ result = validate_submission(form, request_data)
 result["data"]  # typed values: numbers, booleans, lists
 ```
 
-`validate_submission()` is the recommended server entry point: it uses `validate_form_data()` for common forms, and for strict ones it also checks:
+`validate_submission()` is the recommended server entry point. For a strict form, `validate_form_data()`, `form.validate_data()` and the wizard step methods apply the same rules. The Pydantic model built by `FormDataValidator` does **not**: it only checks types and options. A strict form checks:
 
 - visibility: a hidden field is neither required nor returned
 - patterns, lengths, dates, times, URLs, number of selected options, and `validation_rules`
@@ -688,7 +688,7 @@ if result.form is None:
 | `select`, `taglist`, `checklist` | `SelectField`, multiple `SelectField`, `CheckboxGroupField` |
 | `filepicker` | `FileField` |
 | `group`, `dynamiclist` | `FieldGroup`, `ObjectListField` |
-| `text`, `separator` | `ContentField` |
+| `text`, `separator` | `ContentField`, also inside a `dynamiclist` |
 | *Hide if* (FEEL) | `visible_when`: comparisons with fixed values, `and`, `or`, `not()`, `in`, `list contains()` |
 
 The custom properties `placeholder`, `rows` and `type: url` are applied to the field; the others go to `attributes`. What has no equivalent (tables, HTML, images, dynamic options, other expressions) is reported in `errors`, never silently dropped. The same schema always produces the same form, IDs included.

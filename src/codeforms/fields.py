@@ -6,10 +6,10 @@ from uuid import UUID, uuid4
 
 from pydantic import (
     BaseModel,
-    EmailStr,
     Field,
     field_validator,
     model_validator,
+    validate_email,
 )
 
 from codeforms.i18n import t
@@ -234,9 +234,9 @@ class EmailField(FormFieldBase):
 
     @field_validator("default_value")
     @classmethod
-    def validate_email(cls, v: Any) -> Any:
+    def validate_default_value(cls, v: Any) -> Any:
         if v is not None:
-            EmailStr.validate(v)
+            validate_email(v)
         return v
 
 

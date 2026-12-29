@@ -177,6 +177,10 @@ function (config) {
           field.fields.forEach(function (sub) {
             var value = parse(sub, controls(row, sub));
             if (typeof value === "number" && isNaN(value)) value = "?";
+            // Un entero más grande pierde dígitos como número: se envía como se escribió
+            else if (Math.abs(value) > Number.MAX_SAFE_INTEGER && sub.type === "number") {
+              value = controls(row, sub)[0].value;
+            }
             if (!isEmpty(value)) data[sub.name] = value;
           });
           return data;

@@ -3,6 +3,8 @@ import operator
 import re
 from typing import Any, Type
 
+from pydantic import ConfigDict, EmailStr
+
 from codeforms.fields import *
 from codeforms.fields import FieldGroup, FormStep
 from codeforms.i18n import t
@@ -96,6 +98,11 @@ class Form(BaseModel):
 
     def validate_data(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Valida todos los campos del formulario y retorna el resultado"""
+        if self.strict:
+            from codeforms.submission import validate_strict
+
+            return validate_strict(self, data)
+
         errors = []
         validated_data = {}
 
@@ -110,6 +117,18 @@ class Form(BaseModel):
                         "message": t("field.required_named", name=field.name),
                     }
                 )
+                continue
+
+            # Un campo opcional sin completar es válido. Un formulario HTML lo envía como
+            # texto vacío, que no se puede leer como email, número ni fecha.
+            if not field.required and (
+                field_value is None
+                or (
+                    field_value == ""
+                    and isinstance(field, (EmailField, NumberField, DateField))
+                )
+            ):
+                validated_data[field.name] = None
                 continue
 
             # Validar según el tipo de campo
@@ -312,6 +331,12 @@ class Form(BaseModel):
             elif result.get("data"):
                 all_validated_data.update(result["data"])
 
+        if self.strict:
+            # Incluye los campos que están fuera de los pasos
+            result = validate_form_data_dynamic(self, data, respect_visibility)
+            all_errors = result["errors"]
+            all_validated_data = result["data"]
+
         success = len(all_errors) == 0
         return {
             "success": success,
@@ -324,46 +349,6 @@ class Form(BaseModel):
         }
 
 
-# Modelo para los datos recibidos
-class FormDataModel(BaseModel):
-    def __init__(self, form: Form):
-        """
-        Crea dinámicamente un modelo basado en la estructura del formulario
-        """
-        fields = {}
-        for field in form.fields:
-            # Definir el tipo y validaciones basadas en el campo del formulario
-            if isinstance(field, EmailField):
-                fields[field.name] = (EmailStr, ... if field.required else None)
-            elif isinstance(field, CheckboxGroupField):
-                fields[field.name] = (List[str], [] if not field.required else ...)
-            elif isinstance(field, CheckboxField):
-                fields[field.name] = (bool, ... if field.required else False)
-            elif isinstance(field, NumberField):
-                fields[field.name] = (float, ... if field.required else None)
-            elif isinstance(field, DateField):
-                fields[field.name] = (date, ... if field.required else None)
-            elif isinstance(field, ListField):
-                fields[field.name] = (List[Any], ... if field.required else [])
-            elif isinstance(field, ObjectListField):
-                fields[field.name] = (List[Dict[str, Any]], ... if field.required else [])
-            else:
-                fields[field.name] = (str, ... if field.required else None)
-
-        # Crear el modelo dinámicamente
-        self.__class__ = type(
-            "DynamicFormData",
-            (BaseModel,),
-            {
-                "__annotations__": fields,
-                "model_config": {
-                    "extra": "forbid"  # No permitir campos extra
-                },
-            },
-        )
-        super().__init__()
-
-
 class FormDataValidator:
     @staticmethod
     def create_model(form: Form) -> Type[BaseModel]:
@@ -372,6 +357,9 @@ class FormDataValidator:
         validations = {}
 
         for field in form.fields:
+            if isinstance(field, ContentField):
+                continue  # texto fijo: no tiene datos
+
             # Configurar el tipo y las validaciones según el tipo de campo
             if isinstance(field, SelectField):
                 valid_values = field.get_valid_values()
@@ -383,9 +371,10 @@ class FormDataValidator:
                         valid_values=valid_values,
                         min_selected=field.min_selected,
                         max_selected=field.max_selected,
+                        required=field.required,
                     ):
                         def validate_select_values(v: List[str]) -> List[str]:
-                            if not v and field.required:
+                            if not v and required:
                                 raise ValueError(t("field.required"))
 
                             # Validar que todos los valores sean válidos
@@ -421,9 +410,11 @@ class FormDataValidator:
                     field_type = str
 
                     # Crear validador para valor único
-                    def create_validator(valid_values=valid_values):
+                    def create_validator(
+                        valid_values=valid_values, required=field.required
+                    ):
                         def validate_select_value(v: str) -> str:
-                            if not v and field.required:
+                            if not v and required:
                                 raise ValueError(t("field.required"))
                             if v not in valid_values:
                                 raise ValueError(
@@ -594,6 +585,11 @@ def _validate_object_list_field_value(field: ObjectListField, field_value: Any, 
 
 
 def validate_form_data(form: Form, data: Dict[str, Any]) -> Dict[str, Any]:
+    if form.strict:
+        from codeforms.submission import validate_strict
+
+        return validate_strict(form, data)
+
     try:
         validated_data = {}
         for field in form.fields:
@@ -831,6 +827,11 @@ def validate_form_data_dynamic(
                 }
         else:
             fields_to_validate = form.fields
+
+        if form.strict:
+            from codeforms.submission import validate_strict
+
+            return validate_strict(form, data, fields_to_validate, respect_visibility)
 
         for field in fields_to_validate:
             # Evaluar visibilidad
