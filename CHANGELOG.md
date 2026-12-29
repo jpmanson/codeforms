@@ -2,6 +2,16 @@
 
 Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
 
+## 0.6.0 — 2026-12-29
+
+### Added
+
+- FastAPI integration, with the `codeforms[fastapi]` extra: `FormDependency` validates JSON and HTML forms, and `read_submission()` reads them without validating.
+
+### Fixed
+
+- `Form.action` and `Form.attributes` are included in the HTML export. They were declared but never reached the `<form>` tag.
+
 ## 0.5.1 — 2026-12-29
 
 ### Added
