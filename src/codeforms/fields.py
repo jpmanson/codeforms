@@ -461,6 +461,16 @@ class FormStep(BaseModel):
         return step_exporter(self, output_format, kwargs=kwargs)
 
 
+def all_options(field: Any) -> List[SelectOption]:
+    """Las opciones del campo más las que aparecen según otro (``dependent_options``)."""
+    options = {option.value: option for option in field.options}
+    if field.dependent_options:
+        for dependent in field.dependent_options.options_map.values():
+            for option in dependent:
+                options.setdefault(option.value, option)
+    return list(options.values())
+
+
 def initial_choices(field: Any) -> Set[str]:
     """Valores elegidos al mostrar un campo con opciones: ``default_value`` si tiene, y si no
     las opciones marcadas con ``selected``."""

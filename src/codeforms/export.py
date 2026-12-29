@@ -25,12 +25,14 @@ from codeforms.fields import (
     TextField,
     TimeField,
     UrlField,
+    all_options,
     initial_choices,
     initially_checked,
     input_text,
 )
 from codeforms.forms import Form
 from codeforms.i18n import t
+from codeforms.schema_conditions import requirements
 
 
 class ExportFormat(Enum):
@@ -762,34 +764,30 @@ _LIST_ITEM_TYPE_MAP: Dict[str, str] = {
 }
 
 
-def _object_list_item_schema(field: ObjectListField) -> Dict[str, Any]:
+def _object_list_item_schema(field: ObjectListField, strict: bool) -> Dict[str, Any]:
     properties: Dict[str, Any] = {}
-    required = []
 
     for subfield in field.fields:
         if isinstance(subfield, ContentField):
             continue
-        properties[subfield.name] = _field_to_json_schema_property(subfield)
-        if subfield.required:
-            required.append(subfield.name)
+        properties[subfield.name] = _field_to_json_schema_property(subfield, strict)
 
-    item_schema: Dict[str, Any] = {
+    return {
         "type": "object",
         "properties": properties,
         "additionalProperties": False,
+        **requirements(field.fields, strict),
     }
-    if required:
-        item_schema["required"] = required
-
-    return item_schema
 
 
-def _field_to_json_schema_property(field: FormFieldBase) -> Dict[str, Any]:
+def _field_to_json_schema_property(
+    field: FormFieldBase, strict: bool = False
+) -> Dict[str, Any]:
     """Convert a single form field to a JSON Schema property definition."""
     prop: Dict[str, Any] = {}
 
     if isinstance(field, SelectField):
-        enum_values = [opt.value for opt in field.options]
+        enum_values = [opt.value for opt in all_options(field)]
         if field.multiple:
             prop["type"] = "array"
             prop["items"] = {"type": "string", "enum": enum_values}
@@ -804,13 +802,13 @@ def _field_to_json_schema_property(field: FormFieldBase) -> Dict[str, Any]:
 
     elif isinstance(field, RadioField):
         prop["type"] = "string"
-        prop["enum"] = [opt.value for opt in field.options]
+        prop["enum"] = [opt.value for opt in all_options(field)]
 
     elif isinstance(field, CheckboxGroupField):
         prop["type"] = "array"
         prop["items"] = {
             "type": "string",
-            "enum": [opt.value for opt in field.options],
+            "enum": [opt.value for opt in all_options(field)],
         }
         prop["uniqueItems"] = True
 
@@ -879,7 +877,7 @@ def _field_to_json_schema_property(field: FormFieldBase) -> Dict[str, Any]:
 
     elif isinstance(field, ObjectListField):
         prop["type"] = "array"
-        prop["items"] = _object_list_item_schema(field)
+        prop["items"] = _object_list_item_schema(field, strict)
         if field.min_items is not None:
             prop["minItems"] = field.min_items
         if field.max_items is not None:
@@ -914,28 +912,24 @@ def form_to_json_schema(form: Form) -> Dict[str, Any]:
 
     All fields (including those inside FieldGroups and FormSteps) are
     flattened into a single ``properties`` mapping via ``form.fields``.
+    A required field with ``visible_when`` is only required, through ``if``/``then``,
+    when it is visible.
 
     Returns:
         A Python dict representing the JSON Schema.
     """
     properties: Dict[str, Any] = {}
-    required = []
 
     for field in form.fields:
         if isinstance(field, ContentField):
             continue
-        properties[field.name] = _field_to_json_schema_property(field)
-        if field.required:
-            required.append(field.name)
+        properties[field.name] = _field_to_json_schema_property(field, form.strict)
 
-    schema: Dict[str, Any] = {
+    return {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "title": form.name,
         "properties": properties,
         "additionalProperties": False,
+        **requirements(form.fields, form.strict),
     }
-    if required:
-        schema["required"] = required
-
-    return schema
