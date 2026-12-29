@@ -22,6 +22,7 @@ class FieldType(str, Enum):
     NUMBER = "number"
     DATE = "date"
     DATETIME = "datetime-local"
+    TIME = "time"
     CHECKBOX = "checkbox"
     RADIO = "radio"
     SELECT = "select"
@@ -40,13 +41,24 @@ class ValidationRule(BaseModel):
 
 
 class VisibilityRule(BaseModel):
-    """Regla de visibilidad condicional para un campo."""
+    """Regla de visibilidad condicional para un campo.
 
-    field: str  # nombre del campo del que depende
-    operator: str = (
-        "equals"  # equals, not_equals, in, not_in, gt, lt, is_empty, is_not_empty
-    )
+    Con ``any_of`` la regla se cumple si se cumple alguna de las alternativas, y
+    ``field``, ``operator`` y ``value`` no se usan.
+    """
+
+    field: str = ""  # nombre del campo del que depende
+    # equals, not_equals, in, not_in, gt, gte, lt, lte, contains, not_contains,
+    # is_empty, is_not_empty
+    operator: str = "equals"
     value: Any = None  # valor a comparar
+    any_of: Optional[List["VisibilityRule"]] = None
+
+    @model_validator(mode="after")
+    def validate_target(self) -> "VisibilityRule":
+        if not self.field and not self.any_of:
+            raise ValueError(t("visibility.field_or_any_of"))
+        return self
 
 
 class SelectOption(BaseModel):
@@ -239,6 +251,30 @@ class DateField(FormFieldBase):
     field_type: FieldType = FieldType.DATE
     min_date: Optional[date] = None
     max_date: Optional[date] = None
+
+
+class DateTimeField(FormFieldBase):
+    """Fecha y hora, sin zona horaria (YYYY-MM-DDTHH:MM)."""
+
+    field_type: FieldType = FieldType.DATETIME
+
+
+class TimeField(FormFieldBase):
+    """Hora del día (HH:MM)."""
+
+    field_type: FieldType = FieldType.TIME
+
+
+class ContentField(FormFieldBase):
+    """Texto fijo entre los campos: se muestra, pero no pide ni guarda datos.
+
+    ``content`` admite un Markdown mínimo: títulos (#), listas (-), **negrita**,
+    enlaces [texto](https://...) y separadores (---).
+    """
+
+    field_type: str = "content"
+    label: Optional[str] = None
+    content: str = ""
 
 
 class FileField(FormFieldBase):

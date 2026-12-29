@@ -1,0 +1,286 @@
+function (config) {
+  "use strict";
+
+  function isEmpty(value) {
+    if (value === null || value === undefined) return true;
+    if (Array.isArray(value)) return value.length === 0;
+    return typeof value === "string" && value.trim() === "";
+  }
+
+  // Mismos tipos que validate_submission: número, booleano, lista o texto
+  function parse(field, elements) {
+    if (field.type === "checkbox" && !field.multiple) {
+      return elements.length > 0 && elements[0].checked;
+    }
+    if (field.type === "radio") {
+      var chosen = elements.filter(function (el) { return el.checked; })[0];
+      return chosen ? chosen.value : null;
+    }
+    if (field.multiple) {
+      if (elements.length && elements[0].tagName === "SELECT") {
+        return Array.from(elements[0].selectedOptions).map(function (o) { return o.value; });
+      }
+      return elements.filter(function (el) { return el.checked; })
+        .map(function (el) { return el.value; });
+    }
+    var el = elements[0];
+    if (!el) return null;
+    if (field.type === "object-list") {
+      try { return JSON.parse(el.value || "[]"); } catch (e) { return []; }
+    }
+    if (field.type === "number") {
+      if (el.validity && el.validity.badInput) return NaN;
+      return el.value === "" ? null : Number(el.value);
+    }
+    return el.value === "" ? null : el.value;
+  }
+
+  function holds(rule, values) {
+    if (rule.any_of && rule.any_of.length) {
+      return rule.any_of.some(function (alternative) { return holds(alternative, values); });
+    }
+    var value = values[rule.field];
+    if (value === undefined) value = null;
+    var comparable = value !== null && typeof value === typeof rule.value;
+    switch (rule.operator) {
+      case "equals": return value === rule.value;
+      case "not_equals": return value !== rule.value;
+      case "in": return (rule.value || []).indexOf(value) !== -1;
+      case "not_in": return (rule.value || []).indexOf(value) === -1;
+      case "gt": return comparable && value > rule.value;
+      case "gte": return comparable && value >= rule.value;
+      case "lt": return comparable && value < rule.value;
+      case "lte": return comparable && value <= rule.value;
+      case "contains": return [].concat(value).indexOf(rule.value) !== -1;
+      case "not_contains": return [].concat(value).indexOf(rule.value) === -1;
+      case "is_empty": return isEmpty(value);
+      case "is_not_empty": return !isEmpty(value);
+      default: return true;
+    }
+  }
+
+  function check(field, value) {
+    if (typeof value === "number" && isNaN(value)) return config.messages.number;
+    if (isEmpty(value) || (value === false && field.required)) {
+      return field.required ? field.requiredMessage : null;
+    }
+    if (field.type === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+      return config.messages.email;
+    }
+    if (field.type === "url" && !/^https?:\/\//.test(value)) return config.messages.url;
+    for (var i = 0; i < field.checks.length; i++) {
+      var rule = field.checks[i];
+      var failed = false;
+      switch (rule.type) {
+        case "min": failed = Number(value) < Number(rule.value); break;
+        case "max": failed = Number(value) > Number(rule.value); break;
+        case "mindate": failed = value < rule.value; break;
+        case "maxdate": failed = value > rule.value; break;
+        case "minlength": case "mincount": failed = value.length < Number(rule.value); break;
+        case "maxlength": case "maxcount": failed = value.length > Number(rule.value); break;
+        case "regex":
+          // Un patrón que solo entiende Python lo controla el servidor
+          try { failed = !new RegExp(rule.value).test(value); } catch (e) { failed = false; }
+      }
+      if (failed) return rule.message;
+    }
+    return null;
+  }
+
+  function attach(form) {
+    if (form.getAttribute("data-cf-strict")) return;
+    form.setAttribute("data-cf-strict", "attached");
+
+    var wrappers = {};
+    form.querySelectorAll("[data-cf-field]").forEach(function (wrapper) {
+      wrappers[wrapper.getAttribute("data-cf-field")] = wrapper;
+    });
+
+    function elementsOf(field) {
+      return Array.from(form.elements).filter(function (el) { return el.name === field.name; });
+    }
+
+    function showError(wrapper, message) {
+      var box = wrapper && wrapper.querySelector(".cf-error");
+      if (!box) return;
+      box.textContent = message || "";
+      box.hidden = !message;
+      wrapper.querySelectorAll("input, select, textarea").forEach(function (el) {
+        if (message) el.setAttribute("aria-invalid", "true");
+        else el.removeAttribute("aria-invalid");
+      });
+    }
+
+    // Un campo oculto cuenta como vacío para los que dependen de él
+    function visibleValues() {
+      var all = {};
+      config.fields.forEach(function (field) { all[field.name] = parse(field, elementsOf(field)); });
+      var visible = Object.keys(all);
+      for (var i = 0; i <= config.fields.length; i++) {
+        var shown = {};
+        visible.forEach(function (name) { shown[name] = all[name]; });
+        var current = config.fields.filter(function (field) {
+          return field.visibleWhen.every(function (rule) { return holds(rule, shown); });
+        }).map(function (field) { return field.name; });
+        if (current.join("\n") === visible.join("\n")) break;
+        visible = current;
+      }
+      var values = {};
+      visible.forEach(function (name) { values[name] = all[name]; });
+      return values;
+    }
+
+    function refresh() {
+      var values = visibleValues();
+      config.fields.forEach(function (field) {
+        var wrapper = wrappers[field.name];
+        if (!wrapper || !field.visibleWhen.length) return;
+        var isVisible = field.name in values;
+        wrapper.hidden = !isVisible;
+        wrapper.style.display = isVisible ? "" : "none";
+        wrapper.querySelectorAll("input, select, textarea, button").forEach(function (el) {
+          // Un control deshabilitado no se envía
+          if (!isVisible && !el.disabled) {
+            el.disabled = true;
+            el.setAttribute("data-cf-hidden", "");
+          } else if (isVisible && el.hasAttribute("data-cf-hidden")) {
+            el.disabled = false;
+            el.removeAttribute("data-cf-hidden");
+          }
+        });
+        if (!isVisible) showError(wrapper, null);
+      });
+      form.querySelectorAll("fieldset").forEach(function (group) {
+        var inside = Array.from(group.querySelectorAll("[data-cf-field]"));
+        var isVisible = !inside.length || inside.some(function (el) { return !el.hidden; });
+        group.style.display = isVisible ? "" : "none";
+      });
+      return values;
+    }
+
+    function setUpList(field) {
+      var list = wrappers[field.name].querySelector("[data-cf-list]");
+      var store = list.querySelector('input[type="hidden"]');
+      var rows = list.querySelector("[data-cf-rows]");
+      var template = list.querySelector("template");
+      var counter = 0;
+
+      function controls(row, sub) {
+        return Array.from(row.querySelectorAll("[data-cf-sub]")).filter(function (el) {
+          return el.getAttribute("data-cf-sub") === sub.name;
+        });
+      }
+
+      function save() {
+        store.value = JSON.stringify(Array.from(rows.children).map(function (row) {
+          var data = {};
+          field.fields.forEach(function (sub) {
+            var value = parse(sub, controls(row, sub));
+            if (typeof value === "number" && isNaN(value)) value = "?";
+            if (!isEmpty(value)) data[sub.name] = value;
+          });
+          return data;
+        }));
+      }
+
+      function addRow(data) {
+        var row = template.content.firstElementChild.cloneNode(true);
+        var suffix = "_" + counter++;
+        row.querySelectorAll("[id]").forEach(function (el) { el.id += suffix; });
+        row.querySelectorAll("label[for]").forEach(function (el) { el.htmlFor += suffix; });
+        field.fields.forEach(function (sub) {
+          if (!data || !(sub.name in data)) return;
+          var el = controls(row, sub)[0];
+          var value = data[sub.name];
+          if (!el) return;
+          if (el.type === "checkbox") el.checked = value === true || value === "true";
+          else if (el.multiple) {
+            Array.from(el.options).forEach(function (option) {
+              option.selected = [].concat(value).map(String).indexOf(option.value) !== -1;
+            });
+          } else el.value = value;
+        });
+        if (field.readonly) {
+          row.querySelectorAll("input, select, textarea").forEach(function (el) { el.disabled = true; });
+        }
+        rows.appendChild(row);
+      }
+
+      list.cfErrors = function () {
+        var message = null;
+        Array.from(rows.children).forEach(function (row, index) {
+          field.fields.forEach(function (sub) {
+            var error = sub.readonly ? null : check(sub, parse(sub, controls(row, sub)));
+            if (error && !message) message = (index + 1) + ": " + error;
+          });
+        });
+        return message;
+      };
+
+      var initial;
+      try { initial = JSON.parse(store.value || "[]"); } catch (e) { initial = []; }
+      if (Array.isArray(initial)) initial.forEach(addRow);
+      save();
+
+      list.addEventListener("click", function (event) {
+        var remove = event.target.closest("[data-cf-remove]");
+        if (remove) remove.closest("[data-cf-row]").remove();
+        else if (event.target.closest("[data-cf-add]")) addRow(null);
+        else return;
+        save();
+        refresh();
+      });
+      rows.addEventListener("input", save);
+      rows.addEventListener("change", save);
+    }
+
+    function validate() {
+      var values = refresh();
+      var firstInvalid = null;
+      config.fields.forEach(function (field) {
+        var wrapper = wrappers[field.name];
+        if (!(field.name in values) || !wrapper || field.type === "content") return;
+        var error = field.readonly ? null : check(field, values[field.name]);
+        if (!error && !field.readonly && field.type === "object-list") {
+          error = wrapper.querySelector("[data-cf-list]").cfErrors();
+        }
+        showError(wrapper, error);
+        if (error && !firstInvalid) firstInvalid = wrapper;
+      });
+      if (firstInvalid) {
+        var target = firstInvalid.querySelector("input:not([type=hidden]), select, textarea, button");
+        if (target) target.focus();
+      }
+      return !firstInvalid;
+    }
+
+    config.fields.forEach(function (field) {
+      if (field.type === "object-list" && wrappers[field.name]) setUpList(field);
+    });
+    form.addEventListener("input", refresh);
+    form.addEventListener("change", refresh);
+    form.addEventListener("submit", function (event) {
+      if (!validate()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    });
+    form.cfValidate = validate;
+    refresh();
+  }
+
+  function start() {
+    var form = document.getElementById(config.id);
+    if (form) attach(form);
+  }
+
+  // Misma función pública que los formularios comunes
+  window.codeformsValidate = window.codeformsValidate || {};
+  window.codeformsValidate[config.id] = function () {
+    start();
+    var form = document.getElementById(config.id);
+    return form ? form.cfValidate() : false;
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+}

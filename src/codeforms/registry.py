@@ -64,7 +64,9 @@ def _init_builtin_types() -> None:
     from codeforms.fields import (
         CheckboxField,
         CheckboxGroupField,
+        ContentField,
         DateField,
+        DateTimeField,
         EmailField,
         FileField,
         HiddenField,
@@ -75,6 +77,7 @@ def _init_builtin_types() -> None:
         SelectField,
         TextareaField,
         TextField,
+        TimeField,
         UrlField,
     )
 
@@ -93,6 +96,9 @@ def _init_builtin_types() -> None:
         TextareaField,
         ListField,
         ObjectListField,
+        DateTimeField,
+        TimeField,
+        ContentField,
     ]:
         _register_class(cls)
 

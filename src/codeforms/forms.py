@@ -1,4 +1,5 @@
 import json
+import operator
 import re
 from typing import Any, Type
 
@@ -16,6 +17,10 @@ class Form(BaseModel):
     schema_version: Optional[int] = None  # Para compatibilidad entre versiones (RISK-5)
     attributes: Dict[str, str] = Field(default_factory=dict)
     action: Optional[str] = None
+    # Valida y dibuja todo lo que el formulario declara (visibilidad, patrones, largos,
+    # listas...). Es opcional para no cambiar los formularios ya definidos: ver
+    # codeforms.submission.validate_submission.
+    strict: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -39,7 +44,7 @@ class Form(BaseModel):
             if "content" in data:
                 from codeforms.registry import resolve_content_item
 
-                data = data.copy() if data is not data else data
+                data = data.copy()
                 data["content"] = [
                     resolve_content_item(item) for item in data["content"]
                 ]
@@ -630,37 +635,42 @@ def evaluate_visibility(field: FormFieldBase, data: Dict[str, Any]) -> bool:
     Returns:
         True si el campo es visible, False si está oculto.
     """
-    if field.visible_when is None:
-        return True
+    return all(_rule_holds(rule, data) for rule in field.visible_when or [])
 
-    for rule in field.visible_when:
-        field_value = data.get(rule.field)
 
-        if rule.operator == "equals":
-            if field_value != rule.value:
-                return False
-        elif rule.operator == "not_equals":
-            if field_value == rule.value:
-                return False
-        elif rule.operator == "in":
-            if field_value not in (rule.value or []):
-                return False
-        elif rule.operator == "not_in":
-            if field_value in (rule.value or []):
-                return False
-        elif rule.operator == "gt":
-            if not (field_value is not None and field_value > rule.value):
-                return False
-        elif rule.operator == "lt":
-            if not (field_value is not None and field_value < rule.value):
-                return False
-        elif rule.operator == "is_empty":
-            if field_value is not None and field_value != "" and field_value != []:
-                return False
-        elif rule.operator == "is_not_empty":
-            if field_value is None or field_value == "" or field_value == []:
-                return False
+_ORDERING = {
+    "gt": operator.gt,
+    "gte": operator.ge,
+    "lt": operator.lt,
+    "lte": operator.le,
+}
 
+
+def _rule_holds(rule: VisibilityRule, data: Dict[str, Any]) -> bool:
+    if rule.any_of:
+        return any(_rule_holds(alternative, data) for alternative in rule.any_of)
+
+    value = data.get(rule.field)
+    if rule.operator == "equals":
+        return value == rule.value
+    if rule.operator == "not_equals":
+        return value != rule.value
+    if rule.operator == "in":
+        return value in (rule.value or [])
+    if rule.operator == "not_in":
+        return value not in (rule.value or [])
+    if rule.operator in _ORDERING:
+        try:
+            return value is not None and _ORDERING[rule.operator](value, rule.value)
+        except TypeError:  # comparar tipos distintos no cumple la regla
+            return False
+    if rule.operator in ("contains", "not_contains"):
+        values = value if isinstance(value, list) else [value]
+        return (rule.value in values) == (rule.operator == "contains")
+    if rule.operator == "is_empty":
+        return value is None or value == "" or value == []
+    if rule.operator == "is_not_empty":
+        return not (value is None or value == "" or value == [])
     return True
 
 

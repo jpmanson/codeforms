@@ -41,7 +41,7 @@ codeforms defines forms as **data**: a Pydantic model that round-trips losslessl
 | 🌍 **i18n out of the box** | English and Spanish included; register any locale at runtime. Validation messages follow the active locale. |
 | 🧩 **Extensible by design** | Register your own field types with `register_field_type()` — no core changes, full serialization support. |
 | 🔗 **Interoperable** | JSON Schema draft-07 export works with [React JSON Schema Form](https://github.com/rjsf-team/react-jsonschema-form), [Angular Formly](https://formly.dev/) and any JSON Schema validator. |
-| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. 248 tests in CI. |
+| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. 340+ tests in CI. |
 
 ### Where it fits
 
@@ -163,6 +163,7 @@ All fields inherit from `FormFieldBase` and share these common attributes:
   - `step`: Increment step.
 - **`DateField`** — Date picker (`<input type="date">`).
   - `min_date`, `max_date`: Allowed date range.
+- **`DateTimeField`**, **`TimeField`** — Date and time, or time of day (`<input type="datetime-local">`, `<input type="time">`).
 - **`SelectField`** — Dropdown select (`<select>`).
   - `options`: List of `SelectOption(value="...", label="...")`.
   - `multiple`: Enables multi-select.
@@ -189,6 +190,8 @@ All fields inherit from `FormFieldBase` and share these common attributes:
 - **`ObjectListField`** — Array of homogeneous objects validated against nested subfields.
   - `fields`: List of subfields that define each object shape.
   - `min_items`, `max_items`: List size limits.
+- **`ContentField`** — Fixed text between fields, in minimal Markdown. It holds no data.
+  - `content`: The text.
 
 ### Containers
 
@@ -590,7 +593,7 @@ form = Form(
 )
 ```
 
-Supported operators: `equals`, `not_equals`, `in`, `not_in`, `gt`, `lt`, `is_empty`, `is_not_empty`.
+Supported operators: `equals`, `not_equals`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, `contains`, `not_contains`, `is_empty`, `is_not_empty`. All rules must hold; use `VisibilityRule(any_of=[...])` for alternatives.
 
 #### Dynamic Validation
 
@@ -643,6 +646,52 @@ city_field = SelectField(
 ```
 
 The `dependent_options` metadata serializes to JSON for your frontend to consume. See [`examples/dependent_options.py`](examples/dependent_options.py).
+
+## Strict Forms
+
+`Form(strict=True)` makes a form enforce **everything it declares**, on the server and in the browser. It is opt-in: other forms validate and render exactly as before.
+
+```python
+from codeforms import validate_submission
+
+result = validate_submission(form, request_data)
+result["data"]  # typed values: numbers, booleans, lists
+```
+
+`validate_submission()` is the recommended server entry point: it uses `validate_form_data()` for common forms, and for strict ones it also checks:
+
+- visibility: a hidden field is neither required nor returned
+- patterns, lengths, dates, times, URLs, number of selected options, and `validation_rules`
+- `required` on blank text and unchecked checkboxes; empty optional fields are skipped
+- `ObjectListField` rows, one by one
+- read-only fields are never returned: they display data, and what a client sends for them is not trusted
+
+HTML export of a strict form renders object lists with add/remove buttons, and `javascript_validation_code` shows or hides fields and displays errors next to each one. Call `window.codeformsValidate[formId]()` to validate from your own code. In a multiple-choice field, read **all** the submitted values (`request.form.getlist(name)` in Flask).
+
+## Importing Camunda / form-js Forms
+
+`from_formjs()` converts a [form-js](https://bpmn.io/toolkit/form-js/) schema (the `.form` files of Camunda Modeler) into a strict `Form`:
+
+```python
+from codeforms import from_formjs
+
+result = from_formjs(schema, locale="es")
+if result.form is None:
+    for issue in result.errors:
+        print(issue.component_id, issue.message)
+```
+
+| form-js | codeforms |
+|---|---|
+| `textfield`, `textarea`, `number`, `checkbox`, `radio` | `TextField` (or `EmailField` / `UrlField`), `TextareaField`, `NumberField`, `CheckboxField`, `RadioField` |
+| `datetime` | `DateField`, `DateTimeField` or `TimeField` |
+| `select`, `taglist`, `checklist` | `SelectField`, multiple `SelectField`, `CheckboxGroupField` |
+| `filepicker` | `FileField` |
+| `group`, `dynamiclist` | `FieldGroup`, `ObjectListField` |
+| `text`, `separator` | `ContentField` |
+| *Hide if* (FEEL) | `visible_when`: comparisons with fixed values, `and`, `or`, `not()`, `in`, `list contains()` |
+
+The custom properties `placeholder`, `rows` and `type: url` are applied to the field; the others go to `attributes`. What has no equivalent (tables, HTML, images, dynamic options, other expressions) is reported in `errors`, never silently dropped. The same schema always produces the same form, IDs included.
 
 ## Multi-Step Wizard Forms
 
@@ -796,7 +845,8 @@ codeforms takes backward compatibility seriously:
 - [ ] Richer HTML export: `aria-*` accessibility attributes, Tailwind support
 - [ ] FastAPI integration (`FormDependency`)
 - [ ] Django bridge (convert to/from a Django `Form`)
-- [ ] Import **from** JSON Schema and from Camunda / form-js schemas
+- [x] Import from Camunda / form-js schemas
+- [ ] Import **from** JSON Schema
 - [ ] PDF export
 
 See [`todo/TODO.md`](todo/TODO.md) for the detailed plan.

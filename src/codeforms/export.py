@@ -7,7 +7,9 @@ from typing import Any, Dict, Optional
 from codeforms.fields import (
     CheckboxField,
     CheckboxGroupField,
+    ContentField,
     DateField,
+    DateTimeField,
     EmailField,
     FieldGroup,
     FileField,
@@ -21,6 +23,7 @@ from codeforms.fields import (
     SelectField,
     TextareaField,
     TextField,
+    TimeField,
     UrlField,
 )
 from codeforms.forms import Form
@@ -281,6 +284,11 @@ def generate_validation_code(form, output_format: str, form_id=None) -> str:
     ):
         return ""
 
+    if form.strict:
+        from codeforms.strict_export import strict_runtime
+
+        return strict_runtime(form, str(form_id) if form_id else str(form.id))
+
     rules = js_validation_rules(form)
     if not rules:
         return ""
@@ -461,6 +469,9 @@ def form_to_html(form: Form, **kwargs) -> str:
         "class": f"{form_class} {form.css_classes or ''}".strip(),
         "enctype": kwargs.get("enctype") or "application/x-www-form-urlencoded",
     }
+    if form.strict:
+        kwargs["strict"] = True
+        attributes["novalidate"] = "novalidate"  # valida el código generado
     if is_wizard:
         attributes["data-wizard"] = "true"
 
@@ -515,6 +526,13 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
         base_input_class = ""
         form_group_class = "form-field"
         help_text_class = "help-text"
+
+    if field.field_type_value == "content" or (
+        kwargs.get("strict") and field.field_type_value != "hidden"
+    ):
+        from codeforms.strict_export import strict_field_to_html
+
+        return strict_field_to_html(field, output_format)
 
     # Un campo oculto no lleva label, clases de presentacion ni wrapper: el
     # <div class="form-group"> reservaba espacio vertical visible por cada
@@ -812,6 +830,14 @@ def _field_to_json_schema_property(field: FormFieldBase) -> Dict[str, Any]:
         prop["type"] = "string"
         prop["format"] = "date"
 
+    elif isinstance(field, DateTimeField):
+        prop["type"] = "string"
+        prop["format"] = "date-time"
+
+    elif isinstance(field, TimeField):
+        prop["type"] = "string"
+        prop["format"] = "time"
+
     elif isinstance(field, FileField):
         if field.multiple:
             prop["type"] = "array"
@@ -892,6 +918,8 @@ def form_to_json_schema(form: Form) -> Dict[str, Any]:
     required = []
 
     for field in form.fields:
+        if isinstance(field, ContentField):
+            continue
         properties[field.name] = _field_to_json_schema_property(field)
         if field.required:
             required.append(field.name)
