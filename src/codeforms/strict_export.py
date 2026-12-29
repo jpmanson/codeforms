@@ -14,23 +14,13 @@ from codeforms.export import ExportFormat, attrs_to_str, html_attr, html_text
 from codeforms.fields import (
     FormFieldBase,
     SelectField,
-    SelectOption,
+    all_options,
     initial_choices,
     initially_checked,
     input_text,
 )
 from codeforms.i18n import t
 from codeforms.submission import format_number, is_empty, is_multiple, step_message
-
-
-def _all_options(field: FormFieldBase) -> List[SelectOption]:
-    """También las que dependen de otro campo: el JavaScript deja las que corresponden."""
-    options = {option.value: option for option in field.options}
-    if field.dependent_options:
-        for dependent in field.dependent_options.options_map.values():
-            for option in dependent:
-                options.setdefault(option.value, option)
-    return list(options.values())
 
 
 def _to_json(value: Any) -> str:
@@ -74,7 +64,7 @@ def strict_field_to_html(field: FormFieldBase, output_format: str) -> str:
                 html_text(option.label),
                 option.value in chosen,
             )
-            for index, option in enumerate(_all_options(field))
+            for index, option in enumerate(all_options(field))
         )
         role = "radiogroup" if kind == "radio" else "group"
         body = (
@@ -127,16 +117,17 @@ def _control(field: FormFieldBase, is_bs5: bool) -> str:
             attributes["class"] = "form-select"
         attributes["multiple"] = "multiple" if field.multiple else ""
         attributes["disabled"] = "disabled" if field.readonly else ""
-        all_options = _all_options(field)
+        # El JavaScript deja las que corresponden según el otro campo
+        every_option = all_options(field)
         chosen = initial_choices(field)
         options = [
             f'<option value="{html_attr(option.value)}"'
             f"{' selected' if option.value in chosen else ''}>{html_text(option.label)}</option>"
-            for option in all_options
+            for option in every_option
         ]
         # Sin esto el navegador deja elegida la primera opción sin que nadie la elija
-        has_blank = any(option.value == "" for option in all_options)
-        has_choice = any(option.value in chosen for option in all_options)
+        has_blank = any(option.value == "" for option in every_option)
+        has_choice = any(option.value in chosen for option in every_option)
         # Si las opciones cambian, la elegida puede desaparecer: siempre lleva una vacía
         needs_blank = field.dependent_options is not None or not has_choice
         if not field.multiple and not has_blank and needs_blank:

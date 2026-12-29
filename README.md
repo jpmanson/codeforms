@@ -498,6 +498,17 @@ Example `ObjectListField` schema:
 
 Fields inside `FieldGroup` and `FormStep` containers are flattened into the top-level `properties` automatically.
 
+A required field with `visible_when` is not listed in `required`: an `if`/`then` pair makes it required only when it is visible. In a strict form, the same applies to a required field whose `dependent_options` are empty for the chosen value. Conditions that JSON Schema cannot express, such as comparing dates, leave the field optional in the schema; `validate_submission()` still checks them.
+
+```json
+"allOf": [
+  {
+    "if": {"properties": {"country": {"const": "US"}}, "required": ["country"]},
+    "then": {"required": ["state"]}
+  }
+]
+```
+
 ## Internationalization (i18n)
 
 All validation and export messages are locale-aware. **English** (`en`) and **Spanish** (`es`) are included out of the box, and you can register any additional language at runtime via `register_locale()`.
