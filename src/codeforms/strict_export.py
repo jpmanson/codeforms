@@ -155,6 +155,9 @@ def _object_list(field: FormFieldBase, is_bs5: bool) -> str:
         value = json.dumps(value, ensure_ascii=False)
     cells = []
     for sub in field.fields:
+        if sub.field_type_value == "content":
+            cells.append(f'<div class="col-12">{markdown_to_html(sub.content)}</div>')
+            continue
         if sub.field_type_value in ("radio", "checkbox") and hasattr(sub, "options"):
             # Dentro de una fila, una lista desplegable ocupa menos y no comparte nombre
             multiple = is_multiple(sub)

@@ -765,6 +765,8 @@ def _object_list_item_schema(field: ObjectListField) -> Dict[str, Any]:
     required = []
 
     for subfield in field.fields:
+        if isinstance(subfield, ContentField):
+            continue
         properties[subfield.name] = _field_to_json_schema_property(subfield)
         if subfield.required:
             required.append(subfield.name)

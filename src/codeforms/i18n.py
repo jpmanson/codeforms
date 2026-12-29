@@ -117,6 +117,7 @@ _MESSAGES_EN: Dict[str, str] = {
     "formjs.condition_in_list": "Fields of a list cannot be hidden with a condition",
     "feel.unexpected": "unexpected '{token}'",
     "feel.end": "it is incomplete",
+    "feel.too_complex": "it is too complex",
     "feel.ordering": "only numbers and texts can be compared with < or >",
 }
 
@@ -207,6 +208,7 @@ _MESSAGES_ES: Dict[str, str] = {
     "formjs.condition_in_list": "Los campos de una lista no se pueden ocultar con una condición",
     "feel.unexpected": "no se esperaba '{token}'",
     "feel.end": "está incompleta",
+    "feel.too_complex": "es demasiado compleja",
     "feel.ordering": "con < o > solo se comparan números y textos",
 }
 
