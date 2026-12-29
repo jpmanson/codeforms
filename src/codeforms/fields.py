@@ -459,3 +459,27 @@ class FormStep(BaseModel):
         from codeforms.export import step_exporter
 
         return step_exporter(self, output_format, kwargs=kwargs)
+
+
+def initial_choices(field: Any) -> Set[str]:
+    """Valores elegidos al mostrar un campo con opciones: ``default_value`` si tiene, y si no
+    las opciones marcadas con ``selected``."""
+    value = field.default_value
+    if value is None:
+        return {option.value for option in field.options if option.selected}
+    return {str(item) for item in (value if isinstance(value, list) else [value])}
+
+
+def initially_checked(field: Any) -> bool:
+    """Si una casilla se muestra marcada. ``default_value`` tiene prioridad."""
+    value = field.default_value
+    if value is None:
+        return bool(getattr(field, "checked", False))
+    return str(value).lower() in ("true", "on", "1") or value == getattr(
+        field, "value", None
+    )
+
+
+def input_text(value: Any) -> str:
+    """Un valor inicial como texto; las fechas, en el formato de los campos HTML."""
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)

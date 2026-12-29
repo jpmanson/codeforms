@@ -1,6 +1,6 @@
 [project]
 name = "codeforms"
-version = "0.4.1"
+version = "0.5.0"
 description = "Python library for creating, validating, and rendering web forms using Pydantic"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -47,3 +47,6 @@ known-first-party = ["codeforms"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = [
+    "ignore:.*use validate_submission:DeprecationWarning",
+]

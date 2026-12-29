@@ -18,6 +18,7 @@ from codeforms import (
     TextField,
     get_registered_field_types,
     register_field_type,
+    validate_submission,
 )
 
 # ---------------------------------------------------------------------------
@@ -157,7 +158,7 @@ def validate_custom_form(form: Form):
         "overall_rating": "8",
         "fav_color": "#3498db",
     }
-    result = form.validate_data(data)
+    result = validate_submission(form, data)
     print(f"Input:   {data}")
     print(f"Result:  success={result['success']}")
     if result.get("errors"):

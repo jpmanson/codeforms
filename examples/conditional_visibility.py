@@ -11,8 +11,7 @@ from codeforms import (
     SelectOption,
     TextField,
     VisibilityRule,
-    validate_form_data,
-    validate_form_data_dynamic,
+    validate_submission,
 )
 
 
@@ -73,25 +72,25 @@ if __name__ == "__main__":
     data_us = {"country": "US", "state": "California", "city": "Los Angeles"}
     data_ar = {"country": "AR", "province": "Buenos Aires", "city": "CABA"}
 
-    # --- Legacy validation: ignores visible_when ---
-    print("=== Legacy validate_form_data (ignores visible_when) ===")
-    result = validate_form_data(form, data_us)
+    # --- Por defecto, un formulario común ignora visible_when ---
+    print("=== validate_submission (ignores visible_when by default) ===")
+    result = validate_submission(form, data_us)
     print(f"US data: success={result['success']}")
     if not result["success"]:
         print(f"  Errors: {result['errors']}")
         print(
-            "  (Province and County are required but missing — legacy doesn't know they're hidden)"
+            "  (Province and County are required but missing — they are validated even if hidden)"
         )
 
-    # --- Dynamic validation: respects visible_when ---
-    print("\n=== Dynamic validate_form_data_dynamic (respects visible_when) ===")
-    result = validate_form_data_dynamic(form, data_us, respect_visibility=True)
+    # --- Con respect_visibility se omiten los campos ocultos ---
+    print("\n=== validate_submission with respect_visibility=True ===")
+    result = validate_submission(form, data_us, respect_visibility=True)
     print(f"US data: success={result['success']}")
     if result["success"]:
         print(f"  Validated data: {result['data']}")
         print("  (Province and County are hidden, so not validated)")
 
-    result = validate_form_data_dynamic(form, data_ar, respect_visibility=True)
+    result = validate_submission(form, data_ar, respect_visibility=True)
     print(f"AR data: success={result['success']}")
     if result["success"]:
         print(f"  Validated data: {result['data']}")

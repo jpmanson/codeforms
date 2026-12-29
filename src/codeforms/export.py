@@ -25,6 +25,9 @@ from codeforms.fields import (
     TextField,
     TimeField,
     UrlField,
+    initial_choices,
+    initially_checked,
+    input_text,
 )
 from codeforms.forms import Form
 from codeforms.i18n import t
@@ -590,8 +593,9 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
         # Generar opciones
         options_html = ""
         if hasattr(field, "options"):
+            chosen = initial_choices(field)
             for option in field.options:
-                selected = 'selected="selected"' if option.selected else ""
+                selected = 'selected="selected"' if option.value in chosen else ""
                 options_html += (
                     f'<option value="{html_attr(option.value)}" {selected}>'
                     f"{html_text(option.label)}</option>"
@@ -603,6 +607,7 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
     elif field.field_type_value == "radio":
         radio_html_parts = []
         if hasattr(field, "options"):
+            chosen = initial_choices(field)
             for option in field.options:
                 radio_attrs = {
                     "id": f"{field.id}_{option.value}",
@@ -612,7 +617,7 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
                     "class": field.css_classes or "",
                 }
 
-                if option.selected:
+                if option.value in chosen:
                     radio_attrs["checked"] = "checked"
 
                 if field.required:
@@ -630,6 +635,7 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
     # Manejar campos CHECKBOX con opciones múltiples
     elif field.field_type_value == "checkbox" and hasattr(field, "options"):
         checkbox_html_parts = []
+        chosen = initial_choices(field)
         for option in field.options:
             checkbox_attrs = {
                 "id": f"{field.id}_{option.value}",
@@ -639,7 +645,7 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
                 "class": field.css_classes or "",
             }
 
-            if option.selected:
+            if option.value in chosen:
                 checkbox_attrs["checked"] = "checked"
 
             if field.required:
@@ -712,16 +718,12 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
         if field.readonly:
             attributes["readonly"] = "readonly"
 
-        if field.default_value is not None:
-            attributes["value"] = str(field.default_value)
-
-        # Para checkbox simple, manejar el atributo checked
-        if (
-            field.field_type_value == "checkbox"
-            and hasattr(field, "checked")
-            and field.checked
-        ):
-            attributes["checked"] = "checked"
+        # El valor inicial de una casilla es si está marcada, no lo que envía
+        if field.field_type_value == "checkbox":
+            if initially_checked(field):
+                attributes["checked"] = "checked"
+        elif field.default_value is not None:
+            attributes["value"] = input_text(field.default_value)
 
         # Agregar atributos personalizados
         attributes.update(field.attributes)

@@ -263,9 +263,24 @@ Current limitation:
 
 codeforms offers multiple ways to validate user-submitted data, leveraging Pydantic's validation engine.
 
-### Recommended: `FormDataValidator`
+### `validate_submission()`
 
-The most robust approach is `FormDataValidator.create_model`, which dynamically generates a Pydantic model from your form definition. This gives you powerful validations and detailed error messages automatically.
+The entry point for a server. It always returns the same keys: `success`, `data` (`None` if there are errors), `errors` and `message`.
+
+```python
+from codeforms import validate_submission
+
+result = validate_submission(form, request_data)
+if not result["success"]:
+    print(result["errors"])  # [{"field": "email", "message": "Invalid email"}]
+```
+
+- `step=0` validates only that step of a [wizard](#multi-step-wizard-forms).
+- `respect_visibility=True` skips fields hidden by `visible_when`. It is always on for [strict forms](#strict-forms).
+
+### Pydantic models: `FormDataValidator`
+
+`FormDataValidator.create_model` generates a Pydantic model from your form definition. The model of a [strict form](#strict-forms) applies the same rules as `validate_submission()`.
 
 ```python
 from codeforms import Form, FormDataValidator, TextField, SelectField, SelectOption
@@ -302,12 +317,19 @@ except ValidationError as e:
 
 This approach integrates seamlessly with API backends like FastAPI or Flask, since it produces standard Pydantic models.
 
-### Other Validation Methods
+### Deprecated Functions
 
-Two simpler alternatives exist, though `FormDataValidator` is preferred:
+These keep working as before, but emit a `DeprecationWarning`:
 
-1. `form.validate_data(data)` — Built-in method on the `Form` class. Less flexible; doesn't produce Pydantic models.
-2. `validate_form_data(form, data)` — Standalone function with basic validation logic.
+| Deprecated | Use |
+|---|---|
+| `validate_form_data(form, data)` | `validate_submission(form, data)` |
+| `validate_form_data_dynamic(form, data, current_step=n)` | `validate_submission(form, data, step=n, respect_visibility=True)` |
+| `form.validate_data(data)` | `validate_submission(form, data)`. To keep checking `TextField.pattern`, make the form [strict](#strict-forms) |
+
+## Initial Values
+
+`form.set_default_values(data)` fills the form, for example to edit saved data. It also selects options and checks boxes. Fields missing from `data` are left without a default value; options and checkboxes keep their own selection, except in strict forms, where they are cleared.
 
 ## Exporting Forms
 
@@ -532,7 +554,7 @@ print(t("text.minlength", min=3))              # "La longitud mínima es 3"
 All validation functions respect the active locale:
 
 ```python
-from codeforms import Form, TextField, validate_form_data, set_locale
+from codeforms import Form, TextField, validate_submission, set_locale
 
 form = Form(
     name="example",
@@ -540,11 +562,11 @@ form = Form(
 )
 
 set_locale("en")
-result = validate_form_data(form, {})
+result = validate_submission(form, {})
 print(result["errors"][0]["message"])  # "The field name is required"
 
 set_locale("es")
-result = validate_form_data(form, {})
+result = validate_submission(form, {})
 print(result["errors"][0]["message"])  # "El campo name es requerido"
 ```
 
@@ -597,20 +619,18 @@ Supported operators: `equals`, `not_equals`, `in`, `not_in`, `gt`, `gte`, `lt`, 
 
 #### Dynamic Validation
 
-Use `validate_form_data_dynamic()` to validate only the fields that are currently visible:
+Use `respect_visibility=True` to validate only the fields that are currently visible (strict forms always do):
 
 ```python
-from codeforms import validate_form_data_dynamic
+from codeforms import validate_submission
 
-result = validate_form_data_dynamic(
+result = validate_submission(
     form,
     {"country": "US", "state": "California"},
     respect_visibility=True,
 )
 print(result["success"])  # True — "province" is hidden, so not required
 ```
-
-The legacy `validate_form_data()` function is unchanged and always validates all fields regardless of visibility.
 
 #### Checking Visible Fields
 
@@ -645,7 +665,7 @@ city_field = SelectField(
 )
 ```
 
-The `dependent_options` metadata serializes to JSON for your frontend to consume. See [`examples/dependent_options.py`](examples/dependent_options.py).
+In a [strict form](#strict-forms) this is enforced on the server and the browser only offers the matching options; a required field with no options for the chosen value is skipped. In other forms it is metadata that serializes to JSON for your frontend to consume. See [`examples/dependent_options.py`](examples/dependent_options.py).
 
 ## Strict Forms
 
@@ -658,10 +678,11 @@ result = validate_submission(form, request_data)
 result["data"]  # typed values: numbers, booleans, lists
 ```
 
-`validate_submission()` is the recommended server entry point. For a strict form, `validate_form_data()`, `form.validate_data()` and the wizard step methods apply the same rules. The Pydantic model built by `FormDataValidator` does **not**: it only checks types and options. A strict form checks:
+`validate_submission()`, the wizard step methods and the model built by `FormDataValidator` all apply the same rules. A strict form checks:
 
 - visibility: a hidden field is neither required nor returned
-- patterns, lengths, dates, times, URLs, number of selected options, and `validation_rules`
+- patterns, lengths, dates, times, URLs, number steps, number of selected options, and `validation_rules`
+- `dependent_options`: only the options that match the other field are valid
 - `required` on blank text and unchecked checkboxes; empty optional fields are skipped
 - `ObjectListField` rows, one by one
 - read-only fields are never returned: they display data, and what a client sends for them is not trusted
