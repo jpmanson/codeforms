@@ -161,3 +161,27 @@ def test_read_only_fields_are_not_required_in_strict_forms():
     field = TextField(name="a", label="A", required=True, readonly=True)
     assert "required" not in make(field).export("json_schema")["output"]
     assert make(field, strict=False).export("json_schema")["output"]["required"] == ["a"]
+
+
+@pytest.mark.parametrize(
+    "limits, expected",
+    [
+        ({"step": 2}, 2),
+        ({"step": 2, "min_value": 4}, 2),
+        ({"step": 0.1, "min_value": 0.3}, 0.1),
+        ({"step": 2, "min_value": 1}, None),
+        ({"step": 0}, None),
+    ],
+)
+def test_step_counts_from_the_minimum(limits, expected):
+    form = make(NumberField(name="a", label="A", **limits))
+    schema = form.export("json_schema")["output"]
+    assert schema["properties"]["a"].get("multipleOf") == expected
+    Draft7Validator.check_schema(schema)
+
+
+def test_schema_accepts_what_the_server_accepts_with_step_and_minimum():
+    form = make(NumberField(name="a", label="A", step=2, min_value=1))
+    for value in (1, 3, 5):
+        assert validate_submission(form, {"a": value})["success"]
+        assert accepts(form, {"a": value})

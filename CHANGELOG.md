@@ -1,0 +1,77 @@
+# Changelog
+
+Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
+
+## 0.5.1 — 2026-12-29
+
+### Added
+
+- `py.typed`: type checkers now use the annotations of the library.
+
+### Fixed
+
+- JSON Schema: `multipleOf` is only used when `min_value` is a multiple of `step`. Steps are counted from the minimum, so with `min_value=1` and `step=2` the schema rejected 1, 3 and 5.
+- JSON Schema: `step=0` no longer produces an invalid schema.
+
+## 0.5.0 — 2026-12-29
+
+### Added
+
+- `validate_submission()` is the single entry point for validation, with `step` and `respect_visibility`. Its result always has the same keys.
+- Strict forms enforce `dependent_options` and number steps, on the server and in the browser.
+- `FormDataValidator.create_model()` applies the rules of strict forms.
+- `default_value` and `set_default_values()` select options and check boxes.
+
+### Deprecated
+
+- `validate_form_data()`, `validate_form_data_dynamic()` and `Form.validate_data()`. Use `validate_submission()`.
+
+### Fixed
+
+- JSON Schema requires a field with `visible_when` only when it is visible.
+- Strict forms count each line break once in length limits.
+- The browser evaluates `visible_when` inside object list rows.
+
+## 0.4.1 — 2026-12-29
+
+### Fixed
+
+- `FormDataValidator.create_model()` raised `NameError`.
+- `EmailField` did not accept a `default_value`.
+- `validate_data()` failed on optional fields left empty.
+- Strict rules were only applied by `validate_submission()`.
+- `from_formjs()` lost static text inside lists, raised on malformed components and could take exponential time on some conditions.
+
+### Removed
+
+- `codeforms.forms.FormDataModel`, which did not work.
+
+## 0.4.0 — 2026-12-29
+
+### Added
+
+- `from_formjs()` imports Camunda / form-js forms.
+- Strict forms: `Form(strict=True)` and `validate_submission()`.
+- `DateTimeField`, `TimeField` and `ContentField`.
+- Visibility operators `gte`, `lte`, `contains`, `not_contains`, and `any_of`.
+
+### Fixed
+
+- `Form.loads()` changed the dict it received.
+
+## 0.3.0 — 2026-08-27
+
+### Security
+
+- The HTML export escapes labels, values, options and attributes.
+
+### Fixed
+
+- Client-side validation is generated for Bootstrap 4 and 5, and works with any field name.
+
+## 0.2.4 — 2026-08-27
+
+### Fixed
+
+- `TextareaField` renders a real `<textarea>`, with its size and length attributes.
+- Hidden fields render without a wrapper.

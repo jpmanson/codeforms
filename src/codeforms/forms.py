@@ -2,7 +2,7 @@ import json
 import operator
 import re
 import warnings
-from typing import Any, Type
+from typing import TYPE_CHECKING, Any, Type
 
 from pydantic import ConfigDict, EmailStr
 
@@ -24,6 +24,23 @@ class Form(BaseModel):
     # listas...). Es opcional para no cambiar los formularios ya definidos: ver
     # codeforms.submission.validate_submission.
     strict: bool = False
+
+    if TYPE_CHECKING:
+        # ``fields`` es otra forma de pasar ``content``, que el modelo no declara
+        def __init__(
+            self,
+            *,
+            name: str,
+            content: Optional[List[Any]] = None,
+            fields: Optional[List[Any]] = None,
+            id: UUID = ...,
+            css_classes: Optional[str] = None,
+            version: int = 1,
+            schema_version: Optional[int] = None,
+            attributes: Dict[str, str] = ...,
+            action: Optional[str] = None,
+            strict: bool = False,
+        ) -> None: ...
 
     @model_validator(mode="before")
     @classmethod

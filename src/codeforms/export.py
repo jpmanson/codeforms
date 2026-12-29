@@ -17,8 +17,8 @@ from codeforms.fields import (
     FormStep,
     HiddenField,
     ListField,
-    ObjectListField,
     NumberField,
+    ObjectListField,
     RadioField,
     SelectField,
     TextareaField,
@@ -33,6 +33,7 @@ from codeforms.fields import (
 from codeforms.forms import Form
 from codeforms.i18n import t
 from codeforms.schema_conditions import requirements
+from codeforms.submission import off_step
 
 
 class ExportFormat(Enum):
@@ -825,7 +826,9 @@ def _field_to_json_schema_property(
             prop["minimum"] = field.min_value
         if field.max_value is not None:
             prop["maximum"] = field.max_value
-        if field.step is not None:
+        # Los pasos se cuentan desde min_value, y multipleOf siempre desde cero: si no
+        # coinciden rechazaría valores válidos, y el paso lo controla el servidor
+        if field.step and field.step > 0 and not off_step(field, 0):
             prop["multipleOf"] = field.step
 
     elif isinstance(field, DateField):

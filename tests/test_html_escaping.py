@@ -10,8 +10,8 @@ from codeforms.fields import (
     RadioField,
     SelectField,
     SelectOption,
-    TextField,
     TextareaField,
+    TextField,
 )
 
 XSS = '<script>alert("x")</script>'
