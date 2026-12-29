@@ -8,10 +8,10 @@ import pytest
 from codeforms import Form
 from codeforms.export import js_identifier, js_validation_rules
 from codeforms.fields import (
-    NumberField,
     HiddenField,
-    TextField,
+    NumberField,
     TextareaField,
+    TextField,
     ValidationRule,
 )
 

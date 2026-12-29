@@ -4,7 +4,13 @@ import json
 
 import pytest
 
-from codeforms import Form, TextField, evaluate_visibility, from_formjs, validate_submission
+from codeforms import (
+    Form,
+    TextField,
+    evaluate_visibility,
+    from_formjs,
+    validate_submission,
+)
 from codeforms.feel import FeelError, visible_unless
 
 

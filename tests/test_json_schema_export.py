@@ -20,12 +20,11 @@ from codeforms import (
     RadioField,
     SelectField,
     SelectOption,
-    TextField,
     TextareaField,
+    TextField,
     UrlField,
     form_to_json_schema,
 )
-
 
 # ---------------------------------------------------------------------------
 # Top-level schema structure

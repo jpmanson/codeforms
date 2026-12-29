@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from codeforms import Form, ObjectListField, TextField, CheckboxField, validate_form_data
+from codeforms import (
+    CheckboxField,
+    Form,
+    ObjectListField,
+    TextField,
+    validate_form_data,
+)
 from codeforms.fields import FieldType
 from codeforms.registry import get_registered_field_types
 

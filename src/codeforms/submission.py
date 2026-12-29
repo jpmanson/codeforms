@@ -259,7 +259,7 @@ def _length(value: Any) -> int:
     return len(value.replace("\r\n", "\n") if isinstance(value, str) else value)
 
 
-def _off_step(field: FormFieldBase, value: Any) -> bool:
+def off_step(field: FormFieldBase, value: Any) -> bool:
     """Con fracciones: 0.3 es múltiplo de 0.1, aunque no lo sea en punto flotante."""
     if not field.step or field.step < 0:
         return False
@@ -297,7 +297,7 @@ def _check(
             errors.append(t("number.min_value", min=format_number(field.min_value)))
         if field.max_value is not None and value > field.max_value:
             errors.append(t("number.max_value", max=format_number(field.max_value)))
-        if _off_step(field, value):
+        if off_step(field, value):
             errors.append(step_message(field))
 
     elif kind == "email" and not _EMAIL.fullmatch(value):

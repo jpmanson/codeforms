@@ -41,7 +41,7 @@ codeforms defines forms as **data**: a Pydantic model that round-trips losslessl
 | 🌍 **i18n out of the box** | English and Spanish included; register any locale at runtime. Validation messages follow the active locale. |
 | 🧩 **Extensible by design** | Register your own field types with `register_field_type()` — no core changes, full serialization support. |
 | 🔗 **Interoperable** | JSON Schema draft-07 export works with [React JSON Schema Form](https://github.com/rjsf-team/react-jsonschema-form), [Angular Formly](https://formly.dev/) and any JSON Schema validator. |
-| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. 340+ tests in CI. |
+| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~500 tests in CI. |
 
 ### Where it fits
 
@@ -451,7 +451,7 @@ Output:
 |---|---|---|
 | `TextField` | `string` | `minLength`, `maxLength`, `pattern` |
 | `EmailField` | `string` (`format: "email"`) | — |
-| `NumberField` | `number` | `minimum`, `maximum`, `multipleOf` |
+| `NumberField` | `number` | `minimum`, `maximum`, `multipleOf` (if `min_value` is a multiple of `step`) |
 | `DateField` | `string` (`format: "date"`) | — |
 | `SelectField` | `string` + `enum` | — |
 | `SelectField` (`multiple=True`) | `array` of `enum` strings | `minItems`, `maxItems`, `uniqueItems` |
@@ -881,7 +881,7 @@ codeforms takes backward compatibility seriously:
 - [ ] Import **from** JSON Schema
 - [ ] PDF export
 
-See [`todo/TODO.md`](todo/TODO.md) for the detailed plan.
+See the [changelog](CHANGELOG.md) for what changed in each version.
 
 ## Development
 
@@ -897,7 +897,7 @@ ruff check src/ tests/ examples/ --fix
 ruff format src/ tests/ examples/
 ```
 
-Tests run on Python 3.11 and 3.12 in CI.
+CI runs `ruff check` and the tests on Python 3.9 to 3.14. The tests of the browser code need Chrome and are skipped without it.
 
 ## Contributing
 
