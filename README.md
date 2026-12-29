@@ -132,7 +132,8 @@ The `Form` class is the main container for your form structure.
 - `content` — The structured list of fields, `FieldGroup`s and `FormStep`s.
 - `css_classes` — Optional CSS classes for the `<form>` tag.
 - `version` — Form version number.
-- `attributes` — Dictionary of additional HTML attributes for the `<form>` tag.
+- `action` — URL the `<form>` is sent to.
+- `attributes` — Dictionary of additional HTML attributes for the `<form>` tag, such as `{"method": "post"}`.
 
 > **Backward compatibility:** `Form` accepts both `fields=` and `content=`. Legacy payloads load unchanged, and `.fields` always gives you the flat view.
 
@@ -700,6 +701,46 @@ result["data"]  # typed values: numbers, booleans, lists
 
 HTML export of a strict form renders object lists with add/remove buttons, and `javascript_validation_code` shows or hides fields and displays errors next to each one. Call `window.codeformsValidate[formId]()` to validate from your own code. In a multiple-choice field, read **all** the submitted values (`request.form.getlist(name)` in Flask).
 
+## FastAPI
+
+```bash
+pip install "codeforms[fastapi]"
+```
+
+`FormDependency` reads the request, validates it with `validate_submission()` and gives you the data. Errors become a 422 response in the usual FastAPI format, without echoing the submitted values.
+
+```python
+from fastapi import Depends, FastAPI
+from codeforms.fastapi import FormDependency
+
+app = FastAPI()
+signup = FormDependency(form)
+
+@app.post("/signup", openapi_extra=signup.openapi_extra)
+async def create(data: dict = Depends(signup)):
+    return data
+```
+
+- It accepts JSON and HTML forms, including multiple choices and files (as `UploadFile`). Any other content type gets a 415.
+- `openapi_extra` documents the body in `/docs`. It is optional.
+- `FormDependency(form, step=0)` validates one step of a wizard.
+- Prefer [strict forms](#strict-forms) for HTML: common forms check less, and may reject optional fields left empty when they have a `default_value`.
+- The size and type of files are not checked, `accept` included.
+
+To show the form again with its errors, or to choose the form in each request, read the data yourself:
+
+```python
+from codeforms.fastapi import read_submission
+
+data = await read_submission(request, form)
+result = validate_submission(form, data)
+if not result["success"]:
+    # a copy: set_default_values() changes the form
+    filled = form.model_copy(deep=True).set_default_values(data)
+```
+
+HTML forms need `Form(attributes={"method": "post"})` to be sent by POST and, if they have files, `form.export("html", enctype="multipart/form-data")`. See [`examples/fastapi_app.py`](examples/fastapi_app.py).
+
 ## Importing Camunda / form-js Forms
 
 `from_formjs()` converts a [form-js](https://bpmn.io/toolkit/form-js/) schema (the `.form` files of Camunda Modeler) into a strict `Form`:
@@ -865,6 +906,7 @@ codeforms takes backward compatibility seriously:
 | [`dependent_options.py`](examples/dependent_options.py) | Option sets driven by another field |
 | [`wizard_form.py`](examples/wizard_form.py) | Multi-step forms and per-step validation |
 | [`custom_fields.py`](examples/custom_fields.py) | Registering your own field types |
+| [`fastapi_app.py`](examples/fastapi_app.py) | A FastAPI app with an HTML form and a JSON endpoint |
 | [`i18n_usage.py`](examples/i18n_usage.py) | Locales and custom translations |
 
 ## Roadmap
@@ -875,7 +917,7 @@ codeforms takes backward compatibility seriously:
 - [x] JSON Schema (draft-07) export
 - [ ] Frontend-friendly dict export optimized for React/Vue
 - [ ] Richer HTML export: `aria-*` accessibility attributes, Tailwind support
-- [ ] FastAPI integration (`FormDependency`)
+- [x] FastAPI integration (`FormDependency`)
 - [ ] Django bridge (convert to/from a Django `Form`)
 - [x] Import from Camunda / form-js schemas
 - [ ] Import **from** JSON Schema

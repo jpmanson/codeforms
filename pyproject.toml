@@ -1,6 +1,6 @@
 [project]
 name = "codeforms"
-version = "0.5.1"
+version = "0.6.0"
 description = "Python library for creating, validating, and rendering web forms using Pydantic"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -10,10 +10,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+fastapi = [
+    "fastapi>=0.100",
+    "python-multipart>=0.0.7",
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.8",
     "jsonschema>=4.0",
+    "fastapi>=0.100",
+    "python-multipart>=0.0.7",
+    "httpx>=0.24",
 ]
 
 [build-system]
@@ -42,6 +49,9 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "src/codeforms/forms.py" = ["F403", "F405"]  # star imports used intentionally
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["codeforms"]

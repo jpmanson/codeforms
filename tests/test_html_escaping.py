@@ -143,3 +143,24 @@ class TestHelpers:
 
     def test_attrs_to_str_filters_attribute_names(self):
         assert attrs_to_str({'a" onclick="x': "1"}) == 'aonclickx="1"'
+
+
+def test_action_and_attributes_of_the_form_are_exported():
+    form = Form(
+        name="f",
+        content=[],
+        css_classes="a",
+        action='/x"><script>',
+        attributes={"method": "post", "class": "b", "id": "otro", "data-x": '"'},
+    )
+    tag = form.export("html", id="mio")["output"].split(">")[0]
+    assert 'id="mio"' in tag and "otro" not in tag
+    assert 'class="a b"' in tag and 'method="post"' in tag
+    assert "&quot;&gt;&lt;script" in tag and "data-x" in tag
+
+
+def test_enctype_of_the_form():
+    form = Form(name="f", content=[], attributes={"enctype": "text/plain"})
+    assert 'enctype="text/plain"' in form.export("html")["output"]
+    html = form.export("html", enctype="multipart/form-data")["output"]
+    assert 'enctype="multipart/form-data"' in html

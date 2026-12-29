@@ -475,6 +475,15 @@ def form_to_html(form: Form, **kwargs) -> str:
         "class": f"{form_class} {form.css_classes or ''}".strip(),
         "enctype": kwargs.get("enctype") or "application/x-www-form-urlencoded",
     }
+    if form.action:
+        attributes["action"] = form.action
+    for name, value in form.attributes.items():
+        if name == "class":
+            attributes["class"] = f"{attributes['class']} {value}".strip()
+        elif name != "id":  # el código de validación busca el formulario por su id
+            attributes[name] = value
+    if kwargs.get("enctype"):
+        attributes["enctype"] = kwargs["enctype"]
     if form.strict:
         kwargs["strict"] = True
         attributes["novalidate"] = "novalidate"  # valida el código generado
