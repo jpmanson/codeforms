@@ -11,12 +11,20 @@ el mismo ``.form``, incluidos los identificadores.
 
 import json
 import re
+from datetime import date, datetime, time
 from typing import Any, Dict, List, Optional, Set, Union
 from uuid import NAMESPACE_URL, uuid5
 
 from pydantic import BaseModel, ValidationError
 
-from codeforms.feel import FeelError, referenced_fields, visible_unless
+from codeforms.feel import (
+    DateText,
+    FeelError,
+    OptionText,
+    null_source,
+    referenced_fields,
+    visible_unless,
+)
 from codeforms.fields import (
     CheckboxField,
     CheckboxGroupField,
@@ -41,6 +49,7 @@ from codeforms.fields import (
 )
 from codeforms.forms import Form
 from codeforms.i18n import get_messages
+from codeforms.submission import is_multiple
 
 PHONE_PATTERN = r"^\+[0-9]{7,15}$"
 _KEY = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
@@ -82,6 +91,7 @@ class _Importer:
         self.issues: List[FormJsIssue] = []
         self.namespace = ""
         self.notes: Set[str] = set()
+        self.hides: List[Any] = []  # (componente, expresión) sin revisar
 
     def text(self, code: str, **values: Any) -> str:
         return self.messages[code].format(**values)
@@ -119,6 +129,7 @@ class _Importer:
             fields += item.fields if isinstance(item, FieldGroup) else [item]
         self._check_keys(fields)
         self._check_conditions(fields)
+        self._check_null(fields)
         if any(issue.severity == "error" for issue in self.issues):
             return self._result(None)
         return self._result(
@@ -219,7 +230,9 @@ class _Importer:
         if not expression:
             return []
         try:
-            return visible_unless(str(expression), in_list)
+            rules = visible_unless(str(expression), in_list)
+            self.hides.append((component, str(expression)))
+            return rules
         except FeelError as error:
             if error.key == "feel.outside":
                 self.report(component, "formjs.condition_in_list", key=error.token)
@@ -242,6 +255,26 @@ class _Importer:
                 _match_option_types(rule, by_name)
             if isinstance(field, ObjectListField):
                 self._check_conditions(field.fields)
+
+    def _check_null(self, fields: List[FormFieldBase], start: int = 0, in_list: bool = False) -> None:
+        """Una condición que da null oculta el campo o no según la versión de form-js.
+        Revisa las encontradas desde ``start``, que usan esos campos."""
+        found, self.hides[start:] = self.hides[start:], []
+        by_name = {f.name: f for f in fields if not isinstance(f, ContentField)}
+        kinds = {name: value_kind(field) for name, field in by_name.items()}
+        for name, field in by_name.items():
+            if hasattr(field, "options") and not is_multiple(field):
+                kinds[name] = OptionText
+            elif isinstance(field, (DateField, DateTimeField, TimeField)):
+                kinds[name] = DateText
+        nullable = {name for name, field in by_name.items() if _starts_null(field)}
+        for component, expression in found:
+            try:
+                name = null_source(expression, kinds, nullable, in_list)
+            except KeyError:  # usa un campo que no existe: ya se informó
+                continue
+            if name:
+                self.report(component, "formjs.condition_null", "warning", key=name)
 
     # --- Campos ---
 
@@ -426,7 +459,9 @@ class _Importer:
         if not _is_component_list(children):
             raise ValueError(self.text("formjs.not_a_form"))
         fields = []
+        start = len(self.hides)
         self._list_fields(children, f"{common['name']}.", fields, [])
+        self._check_null(fields, start, in_list=True)
         if component.get("allowAddRemove") is False:
             self.report(component, "formjs.unsupported_property", property="allowAddRemove")
         rows = _as_int(component.get("defaultRepetitions")) or 0
@@ -482,6 +517,25 @@ def _match_option_types(rule: VisibilityRule, fields: Dict[str, FormFieldBase]) 
             rule.value = [_as_text(value) for value in rule.value]
         else:
             rule.value = _as_text(rule.value)
+
+
+def value_kind(field: FormFieldBase) -> type:
+    """El tipo del valor en form-js."""
+    if is_multiple(field):
+        return list
+    if isinstance(field, NumberField):
+        return float
+    for kind, value in ((DateField, date), (DateTimeField, datetime), (TimeField, time)):
+        if isinstance(field, kind):
+            return value
+    return bool if isinstance(field, CheckboxField) else str
+
+
+def _starts_null(field: FormFieldBase) -> bool:
+    """En form-js un campo sin completar vale null, salvo los textos, las casillas y las
+    selecciones múltiples; oculto, cualquiera."""
+    texts = (TextField, EmailField, UrlField, TextareaField, CheckboxField)
+    return bool(field.visible_when) or not (isinstance(field, texts) or is_multiple(field))
 
 
 def _is_component_list(value: Any) -> bool:

@@ -42,7 +42,7 @@ from codeforms.fields import (
     initially_checked,
     input_text,
 )
-from codeforms.formjs import _KEY, PHONE_PATTERN, FormJsIssue
+from codeforms.formjs import _KEY, PHONE_PATTERN, FormJsIssue, value_kind
 from codeforms.forms import Form
 from codeforms.i18n import get_messages
 from codeforms.submission import is_empty, is_multiple, off_step
@@ -148,7 +148,7 @@ class _Exporter:
             if name not in by_name:
                 self.report(field.name, "formjs.condition_unknown", key=name)
                 return ""
-        kinds = {name: _kind(item) for name, item in by_name.items()}
+        kinds = {name: value_kind(item) for name, item in by_name.items()}
         expression = hidden_unless(field.visible_when, kinds, "this." if in_list else "")
         if expression is None:
             self.report(field.name, "formjs.condition_not_exported")
@@ -376,15 +376,6 @@ _BUILDERS = {
     FileField: _Exporter._file,
     ObjectListField: _Exporter._list,
 }
-
-
-def _kind(field: FormFieldBase) -> type:
-    """El tipo del valor en form-js: las fechas son texto."""
-    if is_multiple(field):
-        return list
-    if isinstance(field, NumberField):
-        return float
-    return bool if isinstance(field, CheckboxField) else str
 
 
 def _sources(rules: List[Any]) -> List[str]:

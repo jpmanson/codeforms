@@ -4,14 +4,17 @@ Cubre lo que se usa para mostrar u ocultar campos: comparaciones con valores fij
 ``and``, ``or``, ``not(...)``, ``campo in ("a", "b")`` y ``list contains(campo, "a")``.
 Dentro de una lista, ``this.campo`` es el campo de la misma fila.
 
-``visible_unless`` lee una expresión y ``hidden_unless`` la escribe.
+``visible_unless`` lee una expresión, ``hidden_unless`` la escribe y ``null_source`` dice si
+puede dar null.
 """
 
 import json
+import operator
 import re
-from datetime import date, time
+from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Any, Dict, List, Optional, Tuple
+from itertools import product
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from codeforms.fields import VisibilityRule
 
@@ -32,7 +35,18 @@ _WORDS = {"true": True, "false": False, "null": None}
 _MAX_TOKENS = 2000
 _MAX_DEPTH = 50
 _MAX_CLAUSES = 256
+_MAX_CASES = 5000
+# form-js 1.x falla al comparar fechas como texto: hay que convertirlas
+_CASTS = {date: "date", datetime: "date and time", time: "time"}
 _KEYWORDS = {"and", "or", "not", "in", *_WORDS}
+
+
+class OptionText(str):
+    """El valor de una opción: ``nivel = 1`` se compara con "1", como al importarla."""
+
+
+class DateText(str):
+    """Una fecha sin convertir."""
 
 
 class FeelError(ValueError):
@@ -52,6 +66,147 @@ def visible_unless(expression: str, in_list: bool = False) -> List[VisibilityRul
         clause[0] if len(clause) == 1 else VisibilityRule(any_of=clause)
         for clause in _simplify(_clauses(tree, True, negated=True))
     ]
+
+
+def null_source(
+    expression: str, kinds: Dict[str, type], nullable: Set[str], in_list: bool = False
+) -> Optional[str]:
+    """Un campo por el que ``expression`` puede dar null, o None si nunca lo da.
+
+    Pasa al comparar tipos distintos o un campo vacío. ``kinds`` es el tipo del valor de
+    cada campo, como en ``hidden_unless``, y ``nullable`` los que valen null sin completar.
+    """
+    tree = _Parser(expression, in_list).parse()
+    for name in _orderings(tree):
+        if kinds[name] is DateText:
+            return name  # form-js 1.x falla con cualquier valor
+    if tree[0] == "not" and tree[1][0] in ("compare", "cast"):
+        return None  # así todas las versiones toman null como falso
+    literals: Dict[str, List[Any]] = {}
+    _collect(tree, literals)
+    cases = {
+        name: _samples(kinds[name], values, name in nullable)
+        for name, values in literals.items()
+    }
+    sources: List[str] = []
+    for name, samples in cases.items():
+        for sample in samples:
+            _evaluate(tree, {name: sample}, sources, only=name)
+    if not sources:
+        return None
+    size = 1
+    for samples in cases.values():
+        size *= len(samples)
+    if size > _MAX_CASES:  # demasiados casos: mejor avisar de más
+        return sources[0]
+    for values in product(*cases.values()):
+        sources = []
+        if _evaluate(tree, dict(zip(cases, values)), sources) is None:
+            return sources[0]
+    return None
+
+
+def _orderings(tree: tuple) -> List[str]:
+    """Los campos que se comparan por orden sin convertirlos."""
+    if tree[0] == "not":
+        return _orderings(tree[1])
+    if tree[0] in ("and", "or"):
+        return [found for item in tree[1] for found in _orderings(item)]
+    is_ordering = tree[0] == "compare" and tree[2] not in ("=", "!=")
+    return [tree[1]] if is_ordering else []
+
+
+def _collect(tree: tuple, literals: Dict[str, List[Any]]) -> None:
+    """Los campos de la expresión, con los valores que se comparan con cada uno."""
+    if tree[0] == "not":
+        _collect(tree[1], literals)
+    elif tree[0] in ("and", "or"):
+        for item in tree[1]:
+            _collect(item, literals)
+    else:
+        values = literals.setdefault(tree[1], [])
+        last = tree[-1] if len(tree) > 2 else None
+        values += last if isinstance(last, list) else [last]
+
+
+def _samples(kind: type, literals: List[Any], nullable: bool) -> List[Any]:
+    """Valores que alcanzan para probar todos los resultados de las comparaciones."""
+    samples: List[Any] = [None] if nullable else []
+    if kind is bool:
+        return samples + [True, False]
+    if kind is list:
+        texts = sorted({str(value) for value in literals if value is not None})
+        return samples + [[], texts] + [[text] for text in texts]
+    if kind is float:
+        numbers = sorted({v for v in literals if type(v) in (int, float)}) or [0]
+        between = [(a + b) / 2 for a, b in zip(numbers, numbers[1:])]
+        return samples + [numbers[0] - 1, *numbers, *between, numbers[-1] + 1]
+    texts = sorted({_text(value) for value in literals if value is not None})
+    return samples + [kind(v) for v in sorted({"", *texts, *(f"{v}~" for v in texts)})]
+
+
+def _evaluate(
+    tree: tuple, values: Dict[str, Any], sources: List[str], only: str = ""
+) -> Optional[bool]:
+    """El resultado en FEEL: True, False o None. Agrega a ``sources`` los campos cuya
+    comparación da null. ``only`` se limita a las comparaciones de ese campo."""
+    kind = tree[0]
+    if kind == "not":
+        result = _evaluate(tree[1], values, sources, only)
+        return None if result is None else not result
+    if kind in ("and", "or"):
+        results = [_evaluate(item, values, sources, only) for item in tree[1]]
+        if (kind == "or") in results:
+            return kind == "or"
+        return None if None in results else kind == "and"
+    if only and tree[1] != only:
+        return False
+    result = _compare(tree, values[tree[1]])
+    if result is None:
+        sources.append(tree[1])
+    return result
+
+
+def _family(value: Any) -> type:
+    if isinstance(value, str):
+        return str
+    return float if type(value) in (int, float) else type(value)
+
+
+def _text(value: Any) -> Any:
+    return str(value).lower() if isinstance(value, bool) else str(value)
+
+
+def _compare(tree: tuple, value: Any) -> Optional[bool]:
+    kind = tree[0]
+    if kind == "bare":
+        return value if isinstance(value, bool) else None
+    if kind == "count":
+        return (value == []) == (tree[2] == "=") if value is not None else tree[2] != "="
+    if kind == "contains":
+        items = value if isinstance(value, list) else [value]
+        return None if value is None else str(tree[2]) in items
+    if kind == "in":
+        if isinstance(value, OptionText):
+            return value in [_text(item) for item in tree[2]]
+        return any(_family(value) is _family(v) and value == v for v in tree[2])
+    symbol, literal = tree[2:]
+    if symbol in ("=", "!=") and (value is None or literal is None):
+        return (value is literal) == (symbol == "=")
+    if value is None or literal is None:
+        return None
+    if isinstance(value, OptionText):
+        value, literal = str(value), _text(literal)
+    if _family(value) is not _family(literal):
+        return None
+    return {
+        "=": operator.eq,
+        "!=": operator.ne,
+        ">": operator.gt,
+        ">=": operator.ge,
+        "<": operator.lt,
+        "<=": operator.le,
+    }[symbol](value, literal)
 
 
 def _simplify(clauses: Clauses) -> Clauses:
@@ -102,7 +257,7 @@ def hidden_unless(
 ) -> Optional[str]:
     """Expresión que es verdadera cuando no se cumplen ``rules``; vacía si se cumplen
     siempre y None si no se puede escribir. ``kinds`` es el tipo del valor de cada campo:
-    str, float, bool o list.
+    str, float, bool, list, date, datetime o time.
 
     Nunca da null, como pasa al comparar tipos distintos o un campo vacío: según su
     versión, form-js lo toma como verdadero o como falso.
@@ -135,7 +290,7 @@ def _negation(
     kind = kinds[rule.field]
     is_multiple = kind is list
     is_blank, is_filled = f"{name} = null", f"{name} != null"
-    if kind is str:
+    if kind is str or kind in _CASTS:
         is_blank, is_filled = f'{is_blank} or {name} = ""', f'{is_filled} and {name} != ""'
     elif is_multiple:
         is_blank += f" or count({name}) = 0"
@@ -177,10 +332,23 @@ def _negation(
     operator = {"contains": "equals", "not_contains": "not_equals"}.get(
         operator, operator
     )
-    opposite = f"{name} {_OPPOSITE[_SYMBOLS[operator]]} {text}"
+    symbol = _OPPOSITE[_SYMBOLS[operator]]
     if operator in ("equals", "not_equals"):
-        return opposite
+        return f"{name} {symbol} {text}"
+    opposite = f"{name} {symbol} {text}"
+    if kind in _CASTS:
+        if not _is_date(kind, json.loads(text)):
+            return None
+        cast = _CASTS[kind]
+        opposite = f"{cast}({name}) {symbol} {cast}({text})"
     return f"{name} = null or {opposite}"
+
+
+def _is_date(kind: Any, text: str) -> bool:
+    try:
+        return bool(kind.fromisoformat(text))
+    except ValueError:
+        return False
 
 
 def _write(value: Any, kind: type) -> Optional[str]:
@@ -191,7 +359,7 @@ def _write(value: Any, kind: type) -> Optional[str]:
         return format(Decimal(str(value)), "f") if kind is float else None
     if isinstance(value, (date, time)):  # datetime es un date
         value = value.isoformat()
-    if isinstance(value, str) and kind is str:
+    if isinstance(value, str) and (kind is str or kind in _CASTS):
         return json.dumps(value, ensure_ascii=False)
     return None
 
@@ -290,12 +458,14 @@ class _Parser:
             operator, size = self._next()[1], self._next()[1]
             if operator not in ("=", "!=") or size != "0":
                 raise FeelError("feel.unexpected", f"count {operator} {size}")
-            return ("compare", name, operator, "")  # sin nada elegido
+            return ("count", name, operator)
         return self._comparison()
 
     def _comparison(self) -> tuple:
-        left = self._next()
+        cast, left = self._operand()
         operator = self._peek()
+        if cast and operator not in _OPERATORS:
+            raise FeelError("feel.unexpected", _CASTS[cast])
         if operator == "in":
             self._next()
             self._next("(")
@@ -306,15 +476,33 @@ class _Parser:
             self._next(")")
             return ("in", self._name(left), values)
         if operator not in _OPERATORS:
-            return ("compare", self._name(left), "=", True)  # un sí/no suelto
+            return ("bare", self._name(left))  # un sí/no suelto
         self._next()
-        right = self._next()
+        other, right = self._operand()
+        if cast is not other:
+            raise FeelError("feel.unexpected", _CASTS[cast or other])
         if not self._is_name(left):
             left, right, operator = right, left, _FLIPPED[operator]
         value = self._literal(right)
         if operator not in ("=", "!=") and (value is None or isinstance(value, bool)):
             raise FeelError("feel.ordering")
+        if cast:
+            if not isinstance(value, str) or not _is_date(cast, value):
+                raise FeelError("feel.unexpected", str(value))
+            return ("cast", self._name(left), operator, value)
         return ("compare", self._name(left), operator, value)
+
+    def _operand(self) -> Tuple[Any, Tuple[str, str]]:
+        """Un campo o un valor, y el tipo al que lo convierte ``date(...)`` y similares."""
+        ahead = [text for _, text in self.tokens[self.index : self.index + 4]]
+        for cast, name in _CASTS.items():
+            words = [*name.split(), "("]
+            if ahead[: len(words)] == words:
+                self.index += len(words)
+                operand = self._next()
+                self._next(")")
+                return cast, operand
+        return None, self._next()
 
     def _field(self) -> str:
         return self._name(self._next())
@@ -377,7 +565,12 @@ def _clauses(tree: tuple, truth: bool, negated: bool) -> Clauses:
         operator = "in" if holds else "not_in"
         return [[VisibilityRule(field=name, operator=operator, value=tree[2])]]
 
-    _, _, symbol, value = tree
+    if kind == "bare":
+        symbol, value = "=", True
+    elif kind == "count":
+        symbol, value = tree[2], ""  # sin nada elegido
+    else:
+        symbol, value = tree[2:]
     if not holds:
         symbol = _OPPOSITE[symbol]
     if value is None or (value == "" and symbol in ("=", "!=")):

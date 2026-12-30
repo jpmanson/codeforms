@@ -23,6 +23,7 @@ from codeforms import (
     TimeField,
     UrlField,
     from_formjs,
+    to_formjs,
 )
 
 OPTIONS = [{"label": "Uno", "value": "1"}, {"label": "Dos", "value": 2}]
@@ -166,3 +167,114 @@ def test_condition_on_options_compares_text():
     form = convert({"type": "select", "key": "nivel", "values": OPTIONS},
                    {"type": "textfield", "key": "a", "conditional": {"hide": "=nivel = 2"}}).form
     assert form.fields[1].visible_when[0].value == "2"
+
+
+# --- Condiciones que cambian según la versión de form-js ---
+
+SOURCES = [
+    {"type": "number", "key": "n"},
+    {"type": "textfield", "key": "t"},
+    {"type": "checkbox", "key": "k"},
+    {"type": "datetime", "key": "d", "subtype": "date"},
+    {"type": "taglist", "key": "m", "values": [{"label": "A", "value": "a"}]},
+    {"type": "select", "key": "s", "values": [{"label": "1", "value": "1"}]},
+    {"type": "checkbox", "key": "oculta", "conditional": {"hide": '=t = "x"'}},
+]
+
+
+def null_warnings(expression):
+    target = {"type": "textfield", "key": "z", "conditional": {"hide": expression}}
+    result = from_formjs({"components": [*SOURCES, target]})
+    assert not result.errors, result.errors
+    assert all(issue.code == "formjs.condition_null" for issue in result.warnings)
+    return [(issue.key, issue.message.split("'")[1]) for issue in result.warnings]
+
+
+# Se compararon con form-js 1.8, 1.15 y 2.3
+@pytest.mark.parametrize(
+    "expression, source",
+    [
+        ("=n < 5", "n"),
+        ("=n >= 5 and k", "n"),
+        ('=n = ""', "n"),
+        ("=t = 5", "t"),
+        ("=oculta", "oculta"),
+        ('=d < "2026-01-01"', "d"),
+        ('=d = null or d < "2026-01-01"', "d"),
+        ('=date(d) < date("2026-01-01")', "d"),
+        ("=t = null or n < 5", "n"),
+    ],
+)
+def test_condition_that_depends_on_the_version(expression, source):
+    assert null_warnings(expression) == [("z", source)]
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "=n = 5",
+        "=n = null or n < 5",
+        "=n != null and n < 5",
+        "=not(n < 5)",
+        '=t = "a" or k',
+        '=list contains(m, "a")',
+        "=count(m) = 0",
+        "=s = 1",
+        '=d = "2026-01-01"',
+        '=d in ("2026-01-01", "2026-02-01")',
+        '=d = null or date(d) < date("2026-01-01")',
+    ],
+)
+def test_condition_that_does_not_depend_on_the_version(expression):
+    assert null_warnings(expression) == []
+
+
+def test_version_warning_inside_a_list():
+    row = [
+        {"type": "number", "key": "q"},
+        {"type": "textfield", "key": "z", "conditional": {"hide": "=this.q < 5"}},
+    ]
+    schema = {"components": [{"type": "dynamiclist", "path": "l", "components": row}]}
+    result = from_formjs(schema, locale="es")
+    assert [(i.key, i.code) for i in result.warnings] == [("z", "formjs.condition_null")]
+    assert "versión" in result.warnings[0].message
+
+
+def test_version_warning_with_many_cases_is_fast():
+    names = [f"n{i}" for i in range(30)]
+    fields = [{"type": "number", "key": name} for name in names]
+    hide = "=" + " or ".join(f"{name} < 5" for name in names)
+    target = {"type": "textfield", "key": "z", "conditional": {"hide": hide}}
+    result = from_formjs({"components": [*fields, target]})
+    assert [issue.code for issue in result.warnings] == ["formjs.condition_null"]
+
+
+@pytest.mark.parametrize(
+    "subtype, function, before, limit",
+    [
+        ("date", "date", "2026-01-01", "2026-01-31"),
+        ("time", "time", "09:00", "10:00"),
+        ("datetime", "date and time", "2026-01-01T09:00", "2026-01-01T10:00"),
+    ],
+)
+def test_converted_dates(subtype, function, before, limit):
+    hide = f'=d = null or {function}(d) < {function}("{limit}")'
+    source = {"type": "datetime", "key": "d", "subtype": subtype}
+    target = {"type": "textfield", "key": "z", "conditional": {"hide": hide}}
+    result = from_formjs({"components": [source, target]})
+    assert (result.errors, result.warnings) == ([], [])
+
+    def shown(data):
+        return [field.name for field in result.form.get_visible_fields(data)] == ["d", "z"]
+
+    assert [shown({}), shown({"d": before}), shown({"d": limit})] == [False, False, True]
+    assert to_formjs(result.form).output["components"][1]["conditional"]["hide"] == hide
+
+
+@pytest.mark.parametrize(
+    "expression", ['=date(d) < "2026-01-01"', '=date(d) < date("x")', "=date(d)", "=date(d) = date(1)"]
+)
+def test_dates_that_cannot_be_compared(expression):
+    target = {"type": "textfield", "key": "z", "conditional": {"hide": expression}}
+    result = from_formjs({"components": [*SOURCES, target]})
+    assert [issue.code for issue in result.errors] == ["formjs.condition_invalid"]
