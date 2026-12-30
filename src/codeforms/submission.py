@@ -350,12 +350,17 @@ def _fails(rule: Any, value: Any) -> bool:
         return _length(value) < int(rule.value)
     if rule.type == "maxlength":
         return _length(value) > int(rule.value)
-    if rule.type in ("min", "max"):
+    if rule.type in ("min", "max", "gt", "lt"):
         try:
             number, limit = float(value), float(rule.value)
         except (TypeError, ValueError):
             return False
-        return number < limit if rule.type == "min" else number > limit
+        return {
+            "min": number < limit,
+            "max": number > limit,
+            "gt": number <= limit,
+            "lt": number >= limit,
+        }[rule.type]
     return False
 
 

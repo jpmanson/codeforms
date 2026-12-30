@@ -313,7 +313,7 @@ def _field_config(field: FormFieldBase) -> Dict[str, Any]:
     checks = [
         {"type": rule.type, "value": rule.value, "message": rule.message}
         for rule in field.validation_rules
-        if rule.type in ("min", "max", "minlength", "maxlength", "regex")
+        if rule.type in ("min", "max", "gt", "lt", "minlength", "maxlength", "regex")
     ]
 
     def add(attribute: str, check: str, key: str, name: str) -> None:

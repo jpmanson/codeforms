@@ -2,6 +2,17 @@
 
 Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
 
+## 0.7.0 — 2026-12-29
+
+### Added
+
+- `from_json_schema()` imports a JSON Schema, such as the one of a Pydantic model, as a strict form.
+- `validation_rules` of type `gt` and `lt`, for exclusive limits in strict forms.
+
+### Changed
+
+- The JSON Schema of a strict form includes its `validation_rules` (`pattern`, lengths and limits), and `const: true` for a required checkbox.
+
 ## 0.6.0 — 2026-12-29
 
 ### Added

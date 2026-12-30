@@ -46,6 +46,7 @@ from codeforms.registry import (
     get_registered_field_types,
     register_field_type,
 )
+from codeforms.schema_import import SchemaIssue, SchemaResult, from_json_schema
 from codeforms.submission import validate_submission
 
 __all__ = [
@@ -86,6 +87,10 @@ __all__ = [
     "from_formjs",
     "FormJsResult",
     "FormJsIssue",
+    # JSON Schema
+    "from_json_schema",
+    "SchemaResult",
+    "SchemaIssue",
     # Export
     "ExportFormat",
     "form_to_json_schema",

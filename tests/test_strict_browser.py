@@ -21,6 +21,7 @@ from codeforms import (
     SelectOption,
     TextareaField,
     TextField,
+    ValidationRule,
     VisibilityRule,
     validate_submission,
 )
@@ -61,6 +62,8 @@ addEventListener("load", function () {
     out.kept = by("ciudad").value;
     out.filled = snapshot();
     set(by("n"), "0.35"); out.badStep = snapshot();
+    set(by("n"), "0"); out.atMinimum = snapshot();
+    set(by("n"), "1"); out.atMaximum = snapshot();
     set(by("n"), "0.3"); out.goodStep = snapshot();
     set(by("nota"), "ab\\ncd"); out.lines = snapshot();
     set(by("pais"), "aq"); out.noOptions = snapshot();
@@ -114,7 +117,15 @@ def build_form():
                 dependent_options=cities,
             ),
             RadioField(name="zona", label="Z", options=[], dependent_options=zones),
-            NumberField(name="n", label="N", step=0.1),
+            NumberField(
+                name="n",
+                label="N",
+                step=0.1,
+                validation_rules=[
+                    ValidationRule(type="gt", value=0, message="gt"),
+                    ValidationRule(type="lt", value=1, message="lt"),
+                ],
+            ),
             TextareaField(name="nota", label="T", maxlength=5),
             ObjectListField(
                 name="l",
@@ -201,6 +212,8 @@ def test_rows_show_their_text_and_conditional_fields(browser):
         ("missing", ["ciudad"]),
         ("filled", []),
         ("badStep", ["n"]),
+        ("atMinimum", ["n"]),
+        ("atMaximum", ["n"]),
         ("goodStep", []),
         ("lines", []),
         ("noOptions", []),

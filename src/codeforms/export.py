@@ -790,6 +790,28 @@ def _object_list_item_schema(field: ObjectListField, strict: bool) -> Dict[str, 
     }
 
 
+_RULE_KEYWORDS = {
+    "string": {"regex": "pattern", "minlength": "minLength", "maxlength": "maxLength"},
+    "number": {
+        "min": "minimum",
+        "max": "maximum",
+        "gt": "exclusiveMinimum",
+        "lt": "exclusiveMaximum",
+    },
+}
+
+
+def _add_strict_rules(prop: Dict[str, Any], field: FormFieldBase) -> None:
+    """Reglas que solo controla un formulario estricto."""
+    keywords = _RULE_KEYWORDS.get(prop["type"], {})
+    for rule in field.validation_rules:
+        if rule.type in keywords:
+            prop.setdefault(keywords[rule.type], rule.value)
+    # Oculta, la casilla no se controla: ahí puede valer False
+    if prop["type"] == "boolean" and field.required and not field.visible_when:
+        prop["const"] = True
+
+
 def _field_to_json_schema_property(
     field: FormFieldBase, strict: bool = False
 ) -> Dict[str, Any]:
@@ -907,6 +929,8 @@ def _field_to_json_schema_property(
     else:
         prop["type"] = "string"
 
+    if strict:
+        _add_strict_rules(prop, field)
     if field.label:
         prop["title"] = field.label
     if field.help_text:
