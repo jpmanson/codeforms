@@ -41,7 +41,7 @@ codeforms defines forms as **data**: a Pydantic model that round-trips losslessl
 | 🌍 **i18n out of the box** | English and Spanish included; register any locale at runtime. Validation messages follow the active locale. |
 | 🧩 **Extensible by design** | Register your own field types with `register_field_type()` — no core changes, full serialization support. |
 | 🔗 **Interoperable** | JSON Schema draft-07 export works with [React JSON Schema Form](https://github.com/rjsf-team/react-jsonschema-form), [Angular Formly](https://formly.dev/) and any JSON Schema validator. |
-| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~700 tests in CI. |
+| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~730 tests in CI. |
 
 ### Where it fits
 
@@ -784,9 +784,11 @@ if result.form is None:
 | `filepicker` | `FileField` |
 | `group`, `dynamiclist` | `FieldGroup`, `ObjectListField` |
 | `text`, `separator` | `ContentField`, also inside a `dynamiclist` |
-| *Hide if* (FEEL) | `visible_when`: comparisons with fixed values, `and`, `or`, `not()`, `in`, `list contains()` |
+| *Hide if* (FEEL) | `visible_when`: comparisons with fixed values, `and`, `or`, `not()`, `in`, `list contains()`, `count() = 0`, `date()`, `time()` |
 
 The custom properties `placeholder`, `rows` and `type: url` are applied to the field; the others go to `attributes`. What has no equivalent (tables, HTML, images, dynamic options, other expressions) is reported in `errors`, never silently dropped. The same schema always produces the same form, IDs included.
+
+**Conditions that depend on the version of form-js** are imported with the warning `formjs.condition_null`. For example, with `=n < 5` and `n` empty, FEEL gives `null`: form-js 1.8 shows the field, and 1.15 and 2.3 hide it. codeforms shows it. To get the same result everywhere, write what should happen when it is empty (`=n = null or n < 5`, or `=n != null and n < 5`) and compare dates with `date(d) < date("2026-01-31")`.
 
 ### Exporting to form-js
 

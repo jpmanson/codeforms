@@ -2,6 +2,17 @@
 
 Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
 
+## 0.9.1 — 2026-12-29
+
+### Added
+
+- `from_formjs()` warns when a condition can give a different result depending on the version of form-js (`formjs.condition_null`).
+- `from_formjs()` reads `date()`, `time()` and `date and time()` in conditions.
+
+### Fixed
+
+- `to_formjs()` wrote conditions that compare dates as text. form-js 1.x cannot evaluate them and always showed the field. Files exported with 0.8.0 or 0.9.0 that have those conditions must be exported again.
+
 ## 0.9.0 — 2026-12-29
 
 ### Added

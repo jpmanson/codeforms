@@ -150,7 +150,7 @@ def test_validation_rules():
         ([rule("m", "contains", "a")], '=m = null or not(list contains(m, "a"))'),
         ([rule("m", "not_contains", "a")], '=m != null and list contains(m, "a")'),
         ([rule("m", "is_empty")], "=m != null and count(m) != 0"),
-        ([rule("d", "gt", "2026-01-01")], '=d = null or d <= "2026-01-01"'),
+        ([rule("d", "gt", "2026-01-01")], '=d = null or date(d) <= date("2026-01-01")'),
         # Sin paréntesis, form-js leería n in ((0) or k = false)
         ([rule("n", "not_in", [0]), rule("k", "equals", True)], "=(n in (0)) or k != true"),
         (
@@ -161,6 +161,14 @@ def test_validation_rules():
 )
 def test_conditions(rules, expected):
     assert hide(*rules) == expected
+    # Lo exportado no depende de la versión de form-js
+    target = TextField(name="c", label="C", visible_when=rules)
+    assert from_formjs(export(*SOURCES, target).output).warnings == []
+
+
+def test_condition_with_an_invalid_date():
+    target = TextField(name="c", label="C", visible_when=[rule("d", "gt", "ayer")])
+    assert codes(export(*SOURCES, target).errors) == [("c", "formjs.condition_not_exported")]
 
 
 @pytest.mark.parametrize(
