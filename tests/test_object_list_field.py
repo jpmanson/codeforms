@@ -53,7 +53,10 @@ class TestObjectListFieldValidation:
         )
 
         assert result["success"] is True
-        assert result["data"]["parallel_approvals"][0]["approver_email"] == "ana@empresa.com"
+        assert (
+            result["data"]["parallel_approvals"][0]["approver_email"]
+            == "ana@empresa.com"
+        )
         assert result["data"]["parallel_approvals"][1]["label"] == "Finanzas"
 
     def test_form_validate_data_reports_nested_required_error(self):

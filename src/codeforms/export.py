@@ -75,12 +75,51 @@ def attrs_to_str(attributes: Dict[str, Any]) -> str:
 
 
 _JS_RESERVED = {
-    "break", "case", "catch", "class", "const", "continue", "debugger",
-    "default", "delete", "do", "else", "enum", "export", "extends", "false",
-    "finally", "for", "function", "if", "implements", "import", "in",
-    "instanceof", "interface", "let", "new", "null", "package", "private",
-    "protected", "public", "return", "static", "super", "switch", "this",
-    "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "debugger",
+    "default",
+    "delete",
+    "do",
+    "else",
+    "enum",
+    "export",
+    "extends",
+    "false",
+    "finally",
+    "for",
+    "function",
+    "if",
+    "implements",
+    "import",
+    "in",
+    "instanceof",
+    "interface",
+    "let",
+    "new",
+    "null",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "static",
+    "super",
+    "switch",
+    "this",
+    "throw",
+    "true",
+    "try",
+    "typeof",
+    "var",
+    "void",
+    "while",
+    "with",
+    "yield",
 }
 
 _SUPPORTED_JS_RULES = ("min", "max", "minlength", "maxlength", "regex")
@@ -383,9 +422,7 @@ def group_to_html(group, **kwargs) -> str:
     description_html = ""
     if group.description:
         desc_class = "text-muted small mb-3" if is_bootstrap else "group-description"
-        description_html = (
-            f'<p class="{desc_class}">{html_text(group.description)}</p>'
-        )
+        description_html = f'<p class="{desc_class}">{html_text(group.description)}</p>'
 
     # Construir el HTML del fieldset
     html = f"<fieldset {attrs_str}>"
@@ -441,9 +478,7 @@ def step_to_html(step, **kwargs) -> str:
     description_html = ""
     if step.description:
         desc_class = "text-muted mb-3" if is_bootstrap else "step-description"
-        description_html = (
-            f'<p class="{desc_class}">{html_text(step.description)}</p>'
-        )
+        description_html = f'<p class="{desc_class}">{html_text(step.description)}</p>'
 
     html = f"<section {attrs_str}>"
     html += f'<h2 class="{title_class}">{html_text(step.title)}</h2>'

@@ -50,7 +50,9 @@ def make(strict=True, required=False, **kwargs):
 
 
 def messages(form, value):
-    return [error["message"] for error in validate_submission(form, {"a": value})["errors"]]
+    return [
+        error["message"] for error in validate_submission(form, {"a": value})["errors"]
+    ]
 
 
 def b64(content):
@@ -86,7 +88,9 @@ def test_size_keeps_the_position():
 
 
 @pytest.mark.parametrize("strict", [True, False])
-@pytest.mark.parametrize("value", ["C:\\fakepath\\a.pdf", "data:text/plain,hola", 5, {"size": 1}])
+@pytest.mark.parametrize(
+    "value", ["C:\\fakepath\\a.pdf", "data:text/plain,hola", 5, {"size": 1}]
+)
 def test_with_a_limit_what_is_not_a_file_is_invalid(strict, value):
     assert messages(make(strict, max_size=10), value) == ["Invalid file"]
 
@@ -158,7 +162,9 @@ def test_file_not_chosen():
 def test_one_or_many():
     file = Upload("a.txt")
     assert validate_submission(make(), {"a": [file]})["data"] == {"a": file}
-    assert validate_submission(make(multiple=True), {"a": file})["data"] == {"a": [file]}
+    assert validate_submission(make(multiple=True), {"a": file})["data"] == {
+        "a": [file]
+    }
     assert messages(make(), [file, file]) == ["Invalid file"]
 
 
@@ -186,7 +192,12 @@ def test_messages_in_spanish():
 
 @pytest.mark.parametrize(
     "size, expected",
-    [(1023, "1023 bytes"), (1024, "1 KB"), (5_000_000, "4.7 MB"), (3 * 1024**3, "3 GB")],
+    [
+        (1023, "1023 bytes"),
+        (1024, "1 KB"),
+        (5_000_000, "4.7 MB"),
+        (3 * 1024**3, "3 GB"),
+    ],
 )
 def test_format_size(size, expected):
     assert format_size(size) == expected

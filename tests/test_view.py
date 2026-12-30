@@ -85,13 +85,18 @@ def spanish():
         (DateTimeField(name="a", label="A"), "2026-01-31T09:05", "2026-01-31 09:05"),
         (TimeField(name="a", label="A"), "09:05:30", "09:05:30"),
         (RadioField(name="a", label="A", options=COUNTRIES), "uy", "Uruguay"),
-        (SelectField(name="a", label="A", options=COUNTRIES), "cl", "cl"),  # ya no existe
+        # Una opción que ya no existe
+        (SelectField(name="a", label="A", options=COUNTRIES), "cl", "cl"),
         (
             SelectField(name="a", label="A", options=COUNTRIES, multiple=True),
             ["uy", "ar"],
             "<ul><li>Uruguay</li><li>Argentina</li></ul>",
         ),
-        (CheckboxGroupField(name="a", label="A", options=COUNTRIES), ["ar"], "Argentina"),
+        (
+            CheckboxGroupField(name="a", label="A", options=COUNTRIES),
+            ["ar"],
+            "Argentina",
+        ),
         (ListField(name="a", label="A"), ["x", "y"], "<ul><li>x</li><li>y</li></ul>"),
         (
             UrlField(name="a", label="A"),
@@ -126,7 +131,10 @@ class Upload:
         (Upload("cv.pdf"), "cv.pdf"),
         ({"filename": "cv.pdf"}, "cv.pdf"),
         ("subidos/cv.pdf", "subidos/cv.pdf"),
-        ("https://e.com/cv", '<a href="https://e.com/cv" rel="noopener noreferrer">https://e.com/cv</a>'),
+        (
+            "https://e.com/cv",
+            '<a href="https://e.com/cv" rel="noopener noreferrer">https://e.com/cv</a>',
+        ),
         (b"x" * 2048, "Attached file (2 KB)"),
         (io.BytesIO(b"x"), "Attached file (1 bytes)"),
         ("data:text/html;base64,PGI+", "Attached file (3 bytes)"),
@@ -146,22 +154,35 @@ def test_everything_is_escaped():
             fields=[
                 TextField(name="a", label=bad),
                 TextareaField(name="b", label="B"),
-                SelectField(name="c", label="C", options=[SelectOption(value="1", label=bad)]),
+                SelectField(
+                    name="c", label="C", options=[SelectOption(value="1", label=bad)]
+                ),
                 FileField(name="d", label="D"),
                 UrlField(name="e", label="E"),
                 ListField(name="g", label="G"),
-                ObjectListField(name="h", label="H", fields=[TextField(name="i", label=bad)]),
+                ObjectListField(
+                    name="h", label="H", fields=[TextField(name="i", label=bad)]
+                ),
                 ContentField(name="j", content=bad),
             ],
         )
     )
-    data = {"a": bad, "b": bad, "c": "1", "d": Upload(bad), "g": [bad], "h": [{"i": bad}]}
+    data = {
+        "a": bad,
+        "b": bad,
+        "c": "1",
+        "d": Upload(bad),
+        "g": [bad],
+        "h": [{"i": bad}],
+    }
     data["e"] = f'https://e.com/"onclick="x{bad}'
     for output_format in ("html", "html_bootstrap4", "html_bootstrap5"):
         html = form.view(data, output_format, formatters={"b": lambda value: value})
         tags = set()
         parser = HTMLParser()
-        parser.handle_starttag = lambda tag, attrs: tags.add((tag, *(k for k, _ in attrs)))
+        parser.handle_starttag = lambda tag, attrs: tags.add(
+            (tag, *(k for k, _ in attrs))
+        )
         parser.feed(html)
         assert not [tag for tag in tags if tag[0] == "script" or "onclick" in tag]
 
@@ -272,7 +293,9 @@ def test_object_list(strict):
 
 def test_formatters():
     price = {"a.q": lambda value: f"$ {value:.2f}", "a.p": str.upper}
-    assert "<td>X</td><td>$ 2.00</td>" in shown(ITEMS, [{"p": "x", "q": 2}], formatters=price)
+    assert "<td>X</td><td>$ 2.00</td>" in shown(
+        ITEMS, [{"p": "x", "q": 2}], formatters=price
+    )
     total = NumberField(name="a", label="A")
     formatters = {"a": lambda value: f"<{value}>"}
     assert shown(total, 5, formatters=formatters) == "&lt;5&gt;"
@@ -299,8 +322,17 @@ def test_custom_field():
 
 
 def test_shows_what_was_validated_without_changing_it():
-    form = make(NumberField(name="n", label="N"), CheckboxField(name="k", label="K"), ITEMS)
-    data = validate_submission(form, {"n": "5", "k": "", "a": '[{"p": "y", "q": "3"}]'})["data"]
+    form = make(
+        NumberField(name="n", label="N"), CheckboxField(name="k", label="K"), ITEMS
+    )
+    data = validate_submission(
+        form, {"n": "5", "k": "", "a": '[{"p": "y", "q": "3"}]'}
+    )["data"]
     before, copy = form.model_dump_json(), repr(data)
-    assert re.findall("<d[dt]>(.*?)</d[dt]>", form.view(data))[:4] == ["N", "5", "K", "No"]
+    assert re.findall("<d[dt]>(.*?)</d[dt]>", form.view(data))[:4] == [
+        "N",
+        "5",
+        "K",
+        "No",
+    ]
     assert (form.model_dump_json(), repr(data)) == (before, copy)

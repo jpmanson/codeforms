@@ -26,7 +26,14 @@ _TOKENS = re.compile(
     r"|(?P<contains>list\s+contains\b)|(?P<name>(?:this\.)?[A-Za-z_]\w*)|(?P<op><=|>=|!=|[=<>(),]))"
 )
 _FLIPPED = {"<": ">", ">": "<", "<=": ">=", ">=": "<=", "=": "=", "!=": "!="}
-_OPERATORS = {"=": "equals", "!=": "not_equals", ">": "gt", ">=": "gte", "<": "lt", "<=": "lte"}
+_OPERATORS = {
+    "=": "equals",
+    "!=": "not_equals",
+    ">": "gt",
+    ">=": "gte",
+    "<": "lt",
+    "<=": "lte",
+}
 _SYMBOLS = {name: symbol for symbol, name in _OPERATORS.items()}
 _NEED_VALUE = {"equals", "gt", "gte", "lt", "lte", "in", "contains"}
 _OPPOSITE = {"=": "!=", "!=": "=", ">": "<=", "<=": ">", "<": ">=", ">=": "<"}
@@ -182,7 +189,9 @@ def _compare(tree: tuple, value: Any) -> Optional[bool]:
     if kind == "bare":
         return value if isinstance(value, bool) else None
     if kind == "count":
-        return (value == []) == (tree[2] == "=") if value is not None else tree[2] != "="
+        return (
+            (value == []) == (tree[2] == "=") if value is not None else tree[2] != "="
+        )
     if kind == "contains":
         items = value if isinstance(value, list) else [value]
         return None if value is None else str(tree[2]) in items
@@ -291,7 +300,10 @@ def _negation(
     is_multiple = kind is list
     is_blank, is_filled = f"{name} = null", f"{name} != null"
     if kind is str or kind in _CASTS:
-        is_blank, is_filled = f'{is_blank} or {name} = ""', f'{is_filled} and {name} != ""'
+        is_blank, is_filled = (
+            f'{is_blank} or {name} = ""',
+            f'{is_filled} and {name} != ""',
+        )
     elif is_multiple:
         is_blank += f" or count({name}) = 0"
         is_filled += f" and count({name}) != 0"

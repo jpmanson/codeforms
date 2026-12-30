@@ -117,7 +117,9 @@ class _Importer:
                 schema = json.loads(schema)
             except (ValueError, RecursionError):
                 schema = None
-        if not isinstance(schema, dict) or not _is_component_list(schema.get("components")):
+        if not isinstance(schema, dict) or not _is_component_list(
+            schema.get("components")
+        ):
             self.report({}, "formjs.not_a_form")
             return self._result(None)
 
@@ -160,13 +162,19 @@ class _Importer:
         for component in components:
             component = dict(component)
             for name in ("conditional", "validate", "properties", "appearance"):
-                if component.get(name) is not None and not isinstance(component[name], dict):
+                if component.get(name) is not None and not isinstance(
+                    component[name], dict
+                ):
                     self._malformed(component, name)
                     component[name] = None
-            if component.get("values") is not None and not _is_component_list(component["values"]):
+            if component.get("values") is not None and not _is_component_list(
+                component["values"]
+            ):
                 self._malformed(component, "values")
                 component["values"] = None
-            if component.get("type") is not None and not isinstance(component["type"], str):
+            if component.get("type") is not None and not isinstance(
+                component["type"], str
+            ):
                 self._malformed(component, "type")
                 continue
             children = component.get("components")
@@ -207,7 +215,9 @@ class _Importer:
             elif inner:
                 content.append(
                     FieldGroup(
-                        id=self._id(f"group:{component.get('id')}"), title=title, fields=inner
+                        id=self._id(f"group:{component.get('id')}"),
+                        title=title,
+                        fields=inner,
                     )
                 )
         return content
@@ -256,7 +266,9 @@ class _Importer:
             if isinstance(field, ObjectListField):
                 self._check_conditions(field.fields)
 
-    def _check_null(self, fields: List[FormFieldBase], start: int = 0, in_list: bool = False) -> None:
+    def _check_null(
+        self, fields: List[FormFieldBase], start: int = 0, in_list: bool = False
+    ) -> None:
         """Una condición que da null oculta el campo o no según la versión de form-js.
         Revisa las encontradas desde ``start``, que usan esos campos."""
         found, self.hides[start:] = self.hides[start:], []
@@ -286,16 +298,22 @@ class _Importer:
                 self.report(component, "formjs.unsupported_property", property=name)
         for name in _IGNORED:
             if component.get(name):
-                self.report(component, "formjs.ignored_property", "warning", property=name)
+                self.report(
+                    component, "formjs.ignored_property", "warning", property=name
+                )
         validate = component.get("validate") or {}
-        values = {k: v for k, v in component.items() if k not in ("conditional", "properties")}
+        values = {
+            k: v for k, v in component.items() if k not in ("conditional", "properties")
+        }
         for name, value in {**values, **validate}.items():
             if isinstance(value, str) and (
                 value.startswith("=") or ("{{" in value and "}}" in value)
             ):
                 self.report(component, "formjs.expression", property=name)
 
-    def _note(self, component: dict, text: str, rules: List[VisibilityRule]) -> ContentField:
+    def _note(
+        self, component: dict, text: str, rules: List[VisibilityRule]
+    ) -> ContentField:
         base = re.sub(r"\W", "_", str(component.get("id") or component.get("type")))
         key, count = base, 1
         while key in self.notes:
@@ -339,23 +357,35 @@ class _Importer:
         appearance = component.get("appearance") or {}
         for name in ("prefixAdorner", "suffixAdorner"):
             if appearance.get(name):
-                self.report(component, "formjs.ignored_property", "warning", property=name)
+                self.report(
+                    component, "formjs.ignored_property", "warning", property=name
+                )
         common: Dict[str, Any] = {
             "id": self._id(prefix + key),
             "name": key,
-            "label": _as_text(component.get("label") or component.get("dateLabel")
-                              or component.get("timeLabel")) or key,
+            "label": _as_text(
+                component.get("label")
+                or component.get("dateLabel")
+                or component.get("timeLabel")
+            )
+            or key,
             "help_text": _as_text(component.get("description")),
             "required": bool(validate.get("required")),
             "readonly": bool(component.get("readonly") or component.get("disabled")),
             "placeholder": _as_text(properties.get("placeholder")),
-            "attributes": {k: v for k, v in properties.items() if k not in _OWN_PROPERTIES},
+            "attributes": {
+                k: v for k, v in properties.items() if k not in _OWN_PROPERTIES
+            },
             "visible_when": rules or None,
         }
         try:
             return builder(self, component, common, validate, properties)
         except (ValidationError, ValueError, TypeError, re.error) as error:
-            detail = error.errors()[0]["msg"] if isinstance(error, ValidationError) else error
+            detail = (
+                error.errors()[0]["msg"]
+                if isinstance(error, ValidationError)
+                else error
+            )
             self.report(component, "formjs.invalid_value", error=detail)
             return None
 
@@ -371,20 +401,25 @@ class _Importer:
         if kind == "phone":
             rules.append((PHONE_PATTERN, self.text("text.pattern_mismatch")))
         common["validation_rules"] = [
-            ValidationRule(type="regex", value=value, message=message) for value, message in rules
+            ValidationRule(type="regex", value=value, message=message)
+            for value, message in rules
         ]
         lengths = {
             "minlength": _as_int(validate.get("minLength")),
             "maxlength": _as_int(validate.get("maxLength")),
         }
         if component["type"] == "textarea":
-            return TextareaField(**common, **lengths, rows=_as_int(properties.get("rows")) or 3)
+            return TextareaField(
+                **common, **lengths, rows=_as_int(properties.get("rows")) or 3
+            )
         if properties.get("type") == "url":
             return UrlField(**common, **lengths)
         if kind == "email":
             common["validation_rules"] += [
                 ValidationRule(
-                    type=name, value=value, message=self.text(f"text.{name}", **{name[:3]: value})
+                    type=name,
+                    value=value,
+                    message=self.text(f"text.{name}", **{name[:3]: value}),
                 )
                 for name, value in lengths.items()
                 if value is not None
@@ -429,7 +464,9 @@ class _Importer:
             seen.add(value)
             options.append(
                 SelectOption(
-                    value=value, label=str(item.get("label") or value), selected=value in chosen
+                    value=value,
+                    label=str(item.get("label") or value),
+                    selected=value in chosen,
                 )
             )
         dynamic = component.get("valuesKey") or component.get("valuesExpression")
@@ -439,7 +476,9 @@ class _Importer:
 
     def _select(self, component, common, validate, properties):
         multiple = component["type"] == "taglist"
-        return SelectField(**common, options=self._options(component), multiple=multiple)
+        return SelectField(
+            **common, options=self._options(component), multiple=multiple
+        )
 
     def _radio(self, component, common, validate, properties):
         return RadioField(**common, options=self._options(component))
@@ -463,9 +502,13 @@ class _Importer:
         self._list_fields(children, f"{common['name']}.", fields, [])
         self._check_null(fields, start, in_list=True)
         if component.get("allowAddRemove") is False:
-            self.report(component, "formjs.unsupported_property", property="allowAddRemove")
+            self.report(
+                component, "formjs.unsupported_property", property="allowAddRemove"
+            )
         rows = _as_int(component.get("defaultRepetitions")) or 0
-        return ObjectListField(**common, fields=fields, default_value=[{}] * rows or None)
+        return ObjectListField(
+            **common, fields=fields, default_value=[{}] * rows or None
+        )
 
     def _list_fields(
         self,
@@ -525,7 +568,11 @@ def value_kind(field: FormFieldBase) -> type:
         return list
     if isinstance(field, NumberField):
         return float
-    for kind, value in ((DateField, date), (DateTimeField, datetime), (TimeField, time)):
+    for kind, value in (
+        (DateField, date),
+        (DateTimeField, datetime),
+        (TimeField, time),
+    ):
         if isinstance(field, kind):
             return value
     return bool if isinstance(field, CheckboxField) else str
@@ -535,7 +582,9 @@ def _starts_null(field: FormFieldBase) -> bool:
     """En form-js un campo sin completar vale null, salvo los textos, las casillas y las
     selecciones múltiples; oculto, cualquiera."""
     texts = (TextField, EmailField, UrlField, TextareaField, CheckboxField)
-    return bool(field.visible_when) or not (isinstance(field, texts) or is_multiple(field))
+    return bool(field.visible_when) or not (
+        isinstance(field, texts) or is_multiple(field)
+    )
 
 
 def _is_component_list(value: Any) -> bool:

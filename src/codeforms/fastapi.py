@@ -1,9 +1,9 @@
 """Integración con FastAPI. Se instala con ``pip install "codeforms[fastapi]"``.
 
-    signup = FormDependency(form)
+signup = FormDependency(form)
 
-    @app.post("/signup", openapi_extra=signup.openapi_extra)
-    async def create(data: dict = Depends(signup)): ...
+@app.post("/signup", openapi_extra=signup.openapi_extra)
+async def create(data: dict = Depends(signup)): ...
 """
 
 from typing import Any, Dict, List, Optional
@@ -62,7 +62,8 @@ class FormDependency:
         )
         del schema["$schema"]  # OpenAPI 3.1 ya usa JSON Schema
         for field in fields:
-            if field.field_type_value == "file":  # no se envía en base64: el largo es otro
+            # No se envía en base64: el largo es otro
+            if field.field_type_value == "file":
                 sent = schema["properties"][field.name]
                 sent.get("items", sent).pop("maxLength", None)
         has_files = any(field.field_type_value == "file" for field in fields)

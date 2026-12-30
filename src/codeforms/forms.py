@@ -80,9 +80,7 @@ class Form(BaseModel):
         """
         all_fields = []
         for item in self.content:
-            if isinstance(item, FormStep) or isinstance(
-                item, FieldGroup
-            ):  # Es un FormStep (wizard)
+            if isinstance(item, FormStep) or isinstance(item, FieldGroup):
                 all_fields.extend(item.fields)
             else:  # Es un campo individual
                 all_fields.append(item)
@@ -551,7 +549,9 @@ def _make_error(field_name: str, message: str) -> dict:
     return {"field": field_name, "message": message}
 
 
-def _validate_primitive_list_item(item_type: str, value: Any) -> tuple[Any, Optional[str]]:
+def _validate_primitive_list_item(
+    item_type: str, value: Any
+) -> tuple[Any, Optional[str]]:
     if item_type == "number":
         try:
             return float(value), None
@@ -579,7 +579,9 @@ def _validate_primitive_list_item(item_type: str, value: Any) -> tuple[Any, Opti
     return value, None
 
 
-def _validate_list_field_value(field: ListField, field_value: Any, field_path: Optional[str] = None) -> tuple[Any, List[dict]]:
+def _validate_list_field_value(
+    field: ListField, field_value: Any, field_path: Optional[str] = None
+) -> tuple[Any, List[dict]]:
     field_name = field_path or field.name
     if isinstance(field_value, str):
         field_value = [field_value]
@@ -588,15 +590,21 @@ def _validate_list_field_value(field: ListField, field_value: Any, field_path: O
         return None, [_make_error(field_name, t("select.value_must_be_list"))]
 
     if field.min_items is not None and len(field_value) < field.min_items:
-        return None, [_make_error(field_name, t("list.expected_min", min=field.min_items))]
+        return None, [
+            _make_error(field_name, t("list.expected_min", min=field.min_items))
+        ]
 
     if field.max_items is not None and len(field_value) > field.max_items:
-        return None, [_make_error(field_name, t("list.expected_max", max=field.max_items))]
+        return None, [
+            _make_error(field_name, t("list.expected_max", max=field.max_items))
+        ]
 
     validated_items = []
     errors = []
     for index, item in enumerate(field_value):
-        validated_item, error_message = _validate_primitive_list_item(field.item_type, item)
+        validated_item, error_message = _validate_primitive_list_item(
+            field.item_type, item
+        )
         if error_message:
             errors.append(_make_error(f"{field_name}[{index}]", error_message))
         else:
@@ -605,16 +613,22 @@ def _validate_list_field_value(field: ListField, field_value: Any, field_path: O
     return (validated_items if not errors else None), errors
 
 
-def _validate_object_list_field_value(field: ObjectListField, field_value: Any, field_path: Optional[str] = None) -> tuple[Any, List[dict]]:
+def _validate_object_list_field_value(
+    field: ObjectListField, field_value: Any, field_path: Optional[str] = None
+) -> tuple[Any, List[dict]]:
     field_name = field_path or field.name
     if not isinstance(field_value, list):
         return None, [_make_error(field_name, t("select.value_must_be_list"))]
 
     if field.min_items is not None and len(field_value) < field.min_items:
-        return None, [_make_error(field_name, t("list.expected_min", min=field.min_items))]
+        return None, [
+            _make_error(field_name, t("list.expected_min", min=field.min_items))
+        ]
 
     if field.max_items is not None and len(field_value) > field.max_items:
-        return None, [_make_error(field_name, t("list.expected_max", max=field.max_items))]
+        return None, [
+            _make_error(field_name, t("list.expected_max", max=field.max_items))
+        ]
 
     allowed_fields = {subfield.name for subfield in field.fields}
     validated_items = []
@@ -628,7 +642,11 @@ def _validate_object_list_field_value(field: ObjectListField, field_value: Any, 
 
         extra_fields = sorted(set(item.keys()) - allowed_fields)
         if extra_fields:
-            errors.append(_make_error(item_path, t("list.unknown_fields", names=", ".join(extra_fields))))
+            errors.append(
+                _make_error(
+                    item_path, t("list.unknown_fields", names=", ".join(extra_fields))
+                )
+            )
 
         validated_item = {}
         item_errors = []
@@ -754,7 +772,10 @@ def _rule_holds(rule: VisibilityRule, data: Dict[str, Any]) -> bool:
 
 
 def _validate_field_value(
-    field: FormFieldBase, field_value: Any, data: Dict[str, Any], field_path: Optional[str] = None
+    field: FormFieldBase,
+    field_value: Any,
+    data: Dict[str, Any],
+    field_path: Optional[str] = None,
 ) -> tuple[Any, List[dict]]:
     """Valida un campo individual y retorna (validated_value, error_dict_or_None).
 
@@ -769,7 +790,9 @@ def _validate_field_value(
 
     # Validar campo requerido
     if field.required and field_value is None:
-        return None, [_make_error(field_name, t("field.required_named", name=field.name))]
+        return None, [
+            _make_error(field_name, t("field.required_named", name=field.name))
+        ]
 
     if field_value is None:
         return field_value, []
@@ -784,14 +807,24 @@ def _validate_field_value(
                 return None, [_make_error(field_name, t("select.value_must_be_list"))]
             invalid_values = [v for v in field_value if v not in valid_options]
             if invalid_values:
-                return None, [_make_error(field_name, t("select.invalid_values", values=str(invalid_values)))]
+                return None, [
+                    _make_error(
+                        field_name,
+                        t("select.invalid_values", values=str(invalid_values)),
+                    )
+                ]
         else:
             if field_value not in valid_options:
-                return None, [_make_error(field_name, t(
-                        "select.invalid_option_value",
-                        value=field_value,
-                        valid=str(valid_options),
-                    ))]
+                return None, [
+                    _make_error(
+                        field_name,
+                        t(
+                            "select.invalid_option_value",
+                            value=field_value,
+                            valid=str(valid_options),
+                        ),
+                    )
+                ]
         return field_value, []
 
     # Primitive list validation
@@ -817,7 +850,11 @@ def _validate_field_value(
             return None, [_make_error(field_name, t("select.value_must_be_list"))]
         invalid_values = [v for v in field_value if v not in valid_options]
         if invalid_values:
-            return None, [_make_error(field_name, t("select.invalid_values", values=str(invalid_values)))]
+            return None, [
+                _make_error(
+                    field_name, t("select.invalid_values", values=str(invalid_values))
+                )
+            ]
         return field_value, []
 
     # Single checkbox validation
@@ -837,10 +874,18 @@ def _validate_field_value(
             num_value = float(field_value)
             if hasattr(field, "min_value") and field.min_value is not None:
                 if num_value < field.min_value:
-                    return None, [_make_error(field_name, t("number.min_value", min=field.min_value))]
+                    return None, [
+                        _make_error(
+                            field_name, t("number.min_value", min=field.min_value)
+                        )
+                    ]
             if hasattr(field, "max_value") and field.max_value is not None:
                 if num_value > field.max_value:
-                    return None, [_make_error(field_name, t("number.max_value", max=field.max_value))]
+                    return None, [
+                        _make_error(
+                            field_name, t("number.max_value", max=field.max_value)
+                        )
+                    ]
             return num_value, None
         except (ValueError, TypeError):
             return None, [_make_error(field_name, t("number.invalid"))]
@@ -851,10 +896,14 @@ def _validate_field_value(
             field_value = str(field_value)
         if hasattr(field, "minlength") and field.minlength is not None:
             if len(field_value) < field.minlength:
-                return None, [_make_error(field_name, t("text.minlength", min=field.minlength))]
+                return None, [
+                    _make_error(field_name, t("text.minlength", min=field.minlength))
+                ]
         if hasattr(field, "maxlength") and field.maxlength is not None:
             if len(field_value) > field.maxlength:
-                return None, [_make_error(field_name, t("text.maxlength", max=field.maxlength))]
+                return None, [
+                    _make_error(field_name, t("text.maxlength", max=field.maxlength))
+                ]
         return field_value, []
 
     # Los límites de archivos. ``accept`` lo controla solo un formulario estricto

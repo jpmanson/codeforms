@@ -119,7 +119,9 @@ class _Exporter:
         for item in items:
             if isinstance(item, (FormStep, FieldGroup)):
                 if isinstance(item, FormStep):
-                    self.report(None, "formjs.step_as_group", "warning", title=item.title)
+                    self.report(
+                        None, "formjs.step_as_group", "warning", title=item.title
+                    )
                 inner = self._content(
                     item.content if isinstance(item, FormStep) else item.fields, scope
                 )
@@ -149,7 +151,9 @@ class _Exporter:
                 self.report(field.name, "formjs.condition_unknown", key=name)
                 return ""
         kinds = {name: value_kind(item) for name, item in by_name.items()}
-        expression = hidden_unless(field.visible_when, kinds, "this." if in_list else "")
+        expression = hidden_unless(
+            field.visible_when, kinds, "this." if in_list else ""
+        )
         if expression is None:
             self.report(field.name, "formjs.condition_not_exported")
         return expression or ""
@@ -279,7 +283,9 @@ class _Exporter:
                 self.lost(field, "step")
             else:
                 step = Fraction(str(field.step))
-                digits = max(0, -Decimal(str(field.step)).normalize().as_tuple().exponent)
+                digits = max(
+                    0, -Decimal(str(field.step)).normalize().as_tuple().exponent
+                )
                 component["decimalDigits"] = digits
                 if step != Fraction(1, 10**digits):
                     component["increment"] = _number(field.step)
@@ -319,7 +325,9 @@ class _Exporter:
         if isinstance(field, SelectField):
             component["type"] = "taglist" if field.multiple else "select"
         else:
-            component["type"] = "radio" if isinstance(field, RadioField) else "checklist"
+            component["type"] = (
+                "radio" if isinstance(field, RadioField) else "checklist"
+            )
         options = all_options(field)
         component["values"] = [{"label": o.label, "value": o.value} for o in options]
         if not options:

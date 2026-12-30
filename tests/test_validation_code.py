@@ -16,7 +16,9 @@ from codeforms.fields import (
 )
 
 
-def _js(form: Form, output_format: str = "html_bootstrap4", form_id: str = "form1") -> str:
+def _js(
+    form: Form, output_format: str = "html_bootstrap4", form_id: str = "form1"
+) -> str:
     return form.export(output_format=output_format, id=form_id)[
         "javascript_validation_code"
     ]
@@ -130,7 +132,9 @@ def test_regex_rule_with_backslashes_survives_serialization():
                 name="n",
                 label="N",
                 validation_rules=[
-                    ValidationRule(type="regex", value=r"^\d{3}-\d{2}$", message="Formato")
+                    ValidationRule(
+                        type="regex", value=r"^\d{3}-\d{2}$", message="Formato"
+                    )
                 ],
             )
         ],

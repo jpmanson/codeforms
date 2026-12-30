@@ -57,13 +57,29 @@ def test_json_and_html_give_the_same_data():
             CheckboxField(name="k", label="K"),
             CheckboxGroupField(name="g", label="G", options=options("x", "y")),
             SelectField(name="m", label="M", options=options("x", "y"), multiple=True),
-            ObjectListField(name="l", label="L", fields=[NumberField(name="q", label="Q")]),
+            ObjectListField(
+                name="l", label="L", fields=[NumberField(name="q", label="Q")]
+            ),
             EmailField(name="e", label="E"),
         )
     )
-    expected = {"a": "ñ", "n": 5, "k": True, "g": ["x", "y"], "m": ["x"], "l": [{"q": 1}]}
+    expected = {
+        "a": "ñ",
+        "n": 5,
+        "k": True,
+        "g": ["x", "y"],
+        "m": ["x"],
+        "l": [{"q": 1}],
+    }
     assert api.post("/", json=expected).json() == expected
-    sent = {"a": "ñ", "n": "5", "k": "on", "g": ["x", "y"], "m": "x", "l": '[{"q": "1"}]'}
+    sent = {
+        "a": "ñ",
+        "n": "5",
+        "k": "on",
+        "g": ["x", "y"],
+        "m": "x",
+        "l": '[{"q": "1"}]',
+    }
     response = api.post("/", data={**sent, "e": "", "csrf_token": "z"})
     assert (response.status_code, response.json()) == (200, expected)
 
@@ -73,14 +89,19 @@ def test_errors_use_the_format_of_fastapi():
         make(
             TextField(name="clave", label="Clave", pattern=r"^\d+$"),
             ObjectListField(
-                name="l", label="L", fields=[TextField(name="q", label="Q", required=True)]
+                name="l",
+                label="L",
+                fields=[TextField(name="q", label="Q", required=True)],
             ),
         )
     )
     response = api.post("/", json={"clave": "secreto", "l": [{"q": "x"}, {}]})
     assert response.status_code == 422
     errors = response.json()["detail"]
-    assert [error["loc"] for error in errors] == [["body", "clave"], ["body", "l", 1, "q"]]
+    assert [error["loc"] for error in errors] == [
+        ["body", "clave"],
+        ["body", "l", 1, "q"],
+    ]
     assert all(error["msg"] and error["type"] == "form_error" for error in errors)
     assert "secreto" not in response.text
 
@@ -120,7 +141,10 @@ def test_files():
     )
     file = ("a.txt", b"hola")
     sent = [("uno", file), ("varios", file), ("varios", ("b.txt", b"x"))]
-    assert api.post("/", files=sent).json() == {"uno": "a.txt", "varios": ["a.txt", "b.txt"]}
+    assert api.post("/", files=sent).json() == {
+        "uno": "a.txt",
+        "varios": ["a.txt", "b.txt"],
+    }
 
     # Así envía un navegador un campo de archivo que quedó vacío
     body = (

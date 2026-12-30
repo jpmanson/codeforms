@@ -33,7 +33,9 @@ def accept_tokens(accept: Optional[str]) -> List[str]:
     if any(token in ("*", "*/*", ".*") for token in tokens):
         return []
     # "pdf", sin punto, es un error común
-    return [token if token[0] == "." or "/" in token else f".{token}" for token in tokens]
+    return [
+        token if token[0] == "." or "/" in token else f".{token}" for token in tokens
+    ]
 
 
 def is_file(value: Any) -> bool:
@@ -140,7 +142,9 @@ def _is_accepted(value: Any, tokens: List[str]) -> bool:
         if kind in {_normalize(item) for item in accepted if item}:
             return True
     return any(
-        kind.startswith(token[:-1]) if token.endswith("/*") else kind == _normalize(token)
+        kind.startswith(token[:-1])
+        if token.endswith("/*")
+        else kind == _normalize(token)
         for token in tokens
     )
 

@@ -62,7 +62,9 @@ CITY = {
 @pytest.mark.parametrize("is_strict", [True, False])
 def test_results_always_have_the_same_keys(is_strict):
     form = Form(
-        name="f", strict=is_strict, content=[TextField(name="a", label="A", required=True)]
+        name="f",
+        strict=is_strict,
+        content=[TextField(name="a", label="A", required=True)],
     )
     good = validate_submission(form, {"a": "x"})
     bad = validate_submission(form, {})
@@ -98,8 +100,12 @@ def test_one_step(is_strict):
         name="w",
         strict=is_strict,
         content=[
-            FormStep(title="1", content=[TextField(name="a", label="A", required=True)]),
-            FormStep(title="2", content=[TextField(name="b", label="B", required=True)]),
+            FormStep(
+                title="1", content=[TextField(name="a", label="A", required=True)]
+            ),
+            FormStep(
+                title="2", content=[TextField(name="b", label="B", required=True)]
+            ),
         ],
     )
     assert validate_submission(form, {"a": "x"}, step=0)["data"] == {"a": "x"}
@@ -109,7 +115,11 @@ def test_one_step(is_strict):
 
 def test_old_functions_are_deprecated_and_keep_their_results():
     form = Form(name="f", content=[TextField(name="a", label="A")])
-    for validate in (validate_form_data, validate_form_data_dynamic, Form.validate_data):
+    for validate in (
+        validate_form_data,
+        validate_form_data_dynamic,
+        Form.validate_data,
+    ):
         with pytest.warns(DeprecationWarning, match="validate_submission") as caught:
             assert validate(form, {"a": "x"})["data"] == {"a": "x"}
         assert caught[0].filename == __file__
@@ -118,7 +128,8 @@ def test_old_functions_are_deprecated_and_keep_their_results():
 @pytest.mark.filterwarnings("error::DeprecationWarning")
 def test_recommended_paths_do_not_warn():
     form = Form(
-        name="f", content=[FormStep(title="1", content=[TextField(name="a", label="A")])]
+        name="f",
+        content=[FormStep(title="1", content=[TextField(name="a", label="A")])],
     )
     assert form.validate_step(0, {})["success"]
     assert form.validate_all_steps({})["success"]
@@ -130,7 +141,10 @@ def test_list_messages_are_translated():
         name="f",
         content=[
             ObjectListField(
-                name="l", label="L", min_items=2, fields=[TextField(name="a", label="A")]
+                name="l",
+                label="L",
+                min_items=2,
+                fields=[TextField(name="a", label="A")],
             )
         ],
     )
@@ -185,7 +199,9 @@ def test_dependent_options(kind):
     form = strict(SelectField(**COUNTRY), kind(**CITY, required=True))
     ok = {"pais": "ar", "ciudad": "ros"}  # "ros" solo está en options_map
     assert validate_submission(form, ok)["data"] == ok
-    assert failed(validate_submission(form, {"pais": "ar", "ciudad": "mvd"})) == ["ciudad"]
+    assert failed(validate_submission(form, {"pais": "ar", "ciudad": "mvd"})) == [
+        "ciudad"
+    ]
     assert failed(validate_submission(form, {"pais": "ar"})) == ["ciudad"]
     assert failed(validate_submission(form, {"ciudad": "cba"})) == ["ciudad"]
     # La Antártida no tiene ciudades: no hay nada que completar
@@ -193,9 +209,7 @@ def test_dependent_options(kind):
 
 
 def test_dependent_options_of_several_values():
-    form = strict(
-        CheckboxGroupField(**COUNTRY), SelectField(**CITY, multiple=True)
-    )
+    form = strict(CheckboxGroupField(**COUNTRY), SelectField(**CITY, multiple=True))
     both = {"pais": ["ar", "uy"], "ciudad": ["cba", "mvd"]}
     assert validate_submission(form, both)["success"]
     assert failed(validate_submission(form, {**both, "pais": ["ar"]})) == ["ciudad"]
@@ -295,7 +309,9 @@ def initial_form(is_strict):
     )
 
 
-@pytest.mark.parametrize("output_format", ["html", "html_bootstrap4", "html_bootstrap5"])
+@pytest.mark.parametrize(
+    "output_format", ["html", "html_bootstrap4", "html_bootstrap5"]
+)
 @pytest.mark.parametrize("is_strict", [True, False])
 def test_initial_values_are_shown(is_strict, output_format):
     form = initial_form(is_strict).set_default_values(
@@ -319,7 +335,9 @@ def test_initial_values_are_shown(is_strict, output_format):
 
 
 def test_default_value_selects_an_option_without_set_default_values():
-    field = SelectField(name="s", label="S", options=options("x", "y"), default_value="y")
+    field = SelectField(
+        name="s", label="S", options=options("x", "y"), default_value="y"
+    )
     html = Form(name="f", content=[field]).export("html")["output"]
     assert '<option value="y" selected="selected">' in html
 
@@ -328,7 +346,9 @@ def test_missing_values_when_setting_initial_ones():
     def build(is_strict):
         chosen = [SelectOption(value="x", label="X", selected=True)]
         return Form(
-            name="f", strict=is_strict, content=[SelectField(name="s", label="S", options=chosen)]
+            name="f",
+            strict=is_strict,
+            content=[SelectField(name="s", label="S", options=chosen)],
         )
 
     def is_selected(form):

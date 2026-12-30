@@ -116,7 +116,9 @@ class _View:
         elif self.form.strict:
             shown = _visible_fields(fields, values)
         else:  # como la validación de un formulario común
-            shown = [field for field in fields if evaluate_visibility(field, dict(data))]
+            shown = [
+                field for field in fields if evaluate_visibility(field, dict(data))
+            ]
         return {field.name for field in shown if field.field_type_value != "hidden"}
 
     def _content(
@@ -175,15 +177,20 @@ class _View:
 
     def _table(self, field: FormFieldBase, rows: List[Any], path: str) -> str:
         columns = [
-            sub for sub in field.fields if sub.field_type_value not in ("content", "hidden")
+            sub
+            for sub in field.fields
+            if sub.field_type_value not in ("content", "hidden")
         ]
         head = "".join(
-            f'<th scope="col">{html_text(sub.label or sub.name)}</th>' for sub in columns
+            f'<th scope="col">{html_text(sub.label or sub.name)}</th>'
+            for sub in columns
         )
         body = ""
         for row in rows:
             if not isinstance(row, Mapping):
-                body += f'<tr><td colspan="{len(columns)}">{_lines(_text(row))}</td></tr>'
+                body += (
+                    f'<tr><td colspan="{len(columns)}">{_lines(_text(row))}</td></tr>'
+                )
                 continue
             values = self._values(field.fields, row)
             names = self._shown(field.fields, row, values)
@@ -198,7 +205,9 @@ class _View:
             f"<table{self.css('table table-sm table-bordered')}>"
             f"<thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
         )
-        return table if self.is_plain else f'<div class="table-responsive">{table}</div>'
+        return (
+            table if self.is_plain else f'<div class="table-responsive">{table}</div>'
+        )
 
 
 def _initial(field: FormFieldBase) -> Any:

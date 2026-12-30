@@ -80,7 +80,9 @@ def test_create_model_uses_required_of_each_select(last_is_required):
 
 
 def test_create_model_skips_static_text():
-    form = convert({"type": "text", "text": "Hola"}, {"type": "number", "key": "n"}).form
+    form = convert(
+        {"type": "text", "text": "Hola"}, {"type": "number", "key": "n"}
+    ).form
     assert list(FormDataValidator.create_model(form).model_fields) == ["n"]
 
 
@@ -147,7 +149,9 @@ def test_strict_wizard_steps():
         name="w",
         strict=True,
         content=[
-            FormStep(title="1", content=[TextField(name="a", label="A", required=True)]),
+            FormStep(
+                title="1", content=[TextField(name="a", label="A", required=True)]
+            ),
             FormStep(
                 title="2",
                 content=[
@@ -291,5 +295,7 @@ def test_deeply_nested_schemas_are_reported():
 def test_conditions_too_complex_are_reported(expression):
     with pytest.raises(FeelError, match="too_complex"):
         visible_unless(expression)
-    result = convert({"type": "number", "key": "n", "conditional": {"hide": expression}})
+    result = convert(
+        {"type": "number", "key": "n", "conditional": {"hide": expression}}
+    )
     assert codes(result) == ["formjs.condition_invalid"]
