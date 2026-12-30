@@ -1,0 +1,647 @@
+{
+ "form": {
+  "id": "b3c587c1-2152-418b-a2b4-3bc2641a2ad4",
+  "name": "f",
+  "content": [
+   {
+    "container_type": "group",
+    "id": "bb05e382-4e7f-4f79-a61f-f27d5e7151b1",
+    "title": "Grupo",
+    "description": null,
+    "fields": [
+     {
+      "id": "369c3d6b-1218-42f0-8422-5fcf53b47f5a",
+      "name": "t",
+      "label": "T",
+      "field_type": "text",
+      "required": true,
+      "placeholder": null,
+      "default_value": null,
+      "help_text": null,
+      "validation_rules": [],
+      "css_classes": null,
+      "readonly": false,
+      "attributes": {},
+      "visible_when": null,
+      "dependent_options": null,
+      "minlength": 2,
+      "maxlength": 5,
+      "pattern": "^a"
+     },
+     {
+      "id": "ef973156-cc16-4516-8e55-8f3cc8be14f4",
+      "name": "e",
+      "label": "E",
+      "field_type": "email",
+      "required": false,
+      "placeholder": null,
+      "default_value": null,
+      "help_text": null,
+      "validation_rules": [],
+      "css_classes": null,
+      "readonly": false,
+      "attributes": {},
+      "visible_when": null,
+      "dependent_options": null
+     },
+     {
+      "id": "1e113c3f-83ae-4255-bfd6-02101d1666ed",
+      "name": "n",
+      "label": "N",
+      "field_type": "number",
+      "required": false,
+      "placeholder": null,
+      "default_value": null,
+      "help_text": null,
+      "validation_rules": [],
+      "css_classes": null,
+      "readonly": false,
+      "attributes": {},
+      "visible_when": null,
+      "dependent_options": null,
+      "min_value": 1.0,
+      "max_value": 9.0,
+      "step": 2.0
+     }
+    ],
+    "css_classes": null,
+    "attributes": {},
+    "collapsible": false,
+    "collapsed": false
+   },
+   {
+    "id": "d903a390-35ec-4d23-964c-6ae441557c33",
+    "name": "d",
+    "label": "D",
+    "field_type": "date",
+    "required": false,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "min_date": null,
+    "max_date": null
+   },
+   {
+    "id": "b4501839-a70e-4edb-b88a-b3704e442f9f",
+    "name": "s",
+    "label": "S",
+    "field_type": "select",
+    "required": true,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "options": [
+     {
+      "value": "uy",
+      "label": "Uruguay",
+      "selected": true
+     },
+     {
+      "value": "ar",
+      "label": "Argentina",
+      "selected": false
+     }
+    ],
+    "multiple": false,
+    "min_selected": null,
+    "max_selected": null
+   },
+   {
+    "id": "6508c404-5116-4602-a0e3-53b70c6470ca",
+    "name": "m",
+    "label": "M",
+    "field_type": "select",
+    "required": false,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "options": [
+     {
+      "value": "uy",
+      "label": "Uruguay",
+      "selected": true
+     },
+     {
+      "value": "ar",
+      "label": "Argentina",
+      "selected": false
+     }
+    ],
+    "multiple": true,
+    "min_selected": 1,
+    "max_selected": null
+   },
+   {
+    "id": "73ff2c36-21af-4980-98b8-bdf14dfeb17c",
+    "name": "r",
+    "label": "R",
+    "field_type": "radio",
+    "required": false,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "options": [
+     {
+      "value": "uy",
+      "label": "Uruguay",
+      "selected": true
+     },
+     {
+      "value": "ar",
+      "label": "Argentina",
+      "selected": false
+     }
+    ],
+    "inline": false
+   },
+   {
+    "id": "787462d0-80cf-432f-a5bd-7f8325e069e9",
+    "name": "k",
+    "label": "K",
+    "field_type": "checkbox",
+    "required": false,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "checked": true,
+    "value": "on"
+   },
+   {
+    "id": "a3cf6d8d-6e80-403f-af9c-edbb87290562",
+    "name": "g",
+    "label": "G",
+    "field_type": "checkbox",
+    "required": false,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "options": [
+     {
+      "value": "uy",
+      "label": "Uruguay",
+      "selected": true
+     },
+     {
+      "value": "ar",
+      "label": "Argentina",
+      "selected": false
+     }
+    ],
+    "inline": false
+   },
+   {
+    "id": "9b12518e-afb5-46fc-b769-ad5f6efad583",
+    "name": "f",
+    "label": "F",
+    "field_type": "file",
+    "required": false,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "accept": ".pdf",
+    "multiple": true
+   },
+   {
+    "id": "b214c27e-d4f8-4119-9e09-5ca01fe95394",
+    "name": "h",
+    "label": "H",
+    "field_type": "hidden",
+    "required": false,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "value": "1"
+   },
+   {
+    "id": "1f417e3e-b662-4d89-86a4-5c2e48bdb560",
+    "name": "u",
+    "label": "U",
+    "field_type": "url",
+    "required": false,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "minlength": null,
+    "maxlength": null
+   },
+   {
+    "id": "ab101592-a3d5-4462-ad0f-56633d5174ad",
+    "name": "a",
+    "label": "A",
+    "field_type": "textarea",
+    "required": false,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "minlength": null,
+    "maxlength": null,
+    "rows": 3,
+    "cols": null
+   },
+   {
+    "id": "4f872d9e-55ec-4a45-96d9-fa34d428fa08",
+    "name": "ListField",
+    "label": "ListField",
+    "field_type": "list",
+    "required": false,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "min_items": null,
+    "max_items": null,
+    "item_type": "text"
+   },
+   {
+    "id": "0dbe6750-30fa-4cbf-a054-1beaec7f0dd7",
+    "name": "ObjectListField",
+    "label": "ObjectListField",
+    "field_type": "object-list",
+    "required": false,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": null,
+    "dependent_options": null,
+    "min_items": null,
+    "max_items": null,
+    "fields": [
+     {
+      "id": "289fe253-6d11-48ff-9f06-253759c5f668",
+      "name": "p",
+      "label": "P",
+      "field_type": "text",
+      "required": true,
+      "placeholder": null,
+      "default_value": null,
+      "help_text": null,
+      "validation_rules": [],
+      "css_classes": null,
+      "readonly": false,
+      "attributes": {},
+      "visible_when": null,
+      "dependent_options": null,
+      "minlength": null,
+      "maxlength": null,
+      "pattern": null
+     }
+    ]
+   },
+   {
+    "id": "a9782f18-f79d-486b-8078-643de26e5bb1",
+    "name": "v",
+    "label": "V",
+    "field_type": "text",
+    "required": true,
+    "placeholder": null,
+    "default_value": null,
+    "help_text": null,
+    "validation_rules": [],
+    "css_classes": null,
+    "readonly": false,
+    "attributes": {},
+    "visible_when": [
+     {
+      "field": "s",
+      "operator": "equals",
+      "value": "ar"
+     }
+    ],
+    "dependent_options": null,
+    "minlength": null,
+    "maxlength": null,
+    "pattern": null
+   }
+  ],
+  "css_classes": null,
+  "version": 1,
+  "schema_version": null,
+  "attributes": {},
+  "action": null
+ },
+ "submissions": [
+  {},
+  {
+   "t": "ab",
+   "s": "uy"
+  },
+  {
+   "t": "zz",
+   "s": "ar",
+   "n": 4,
+   "m": [
+    "uy"
+   ],
+   "r": "xx"
+  },
+  {
+   "t": "abc",
+   "s": "uy",
+   "n": "5",
+   "k": "on",
+   "g": [
+    "ar"
+   ],
+   "u": "x",
+   "f": "a.exe",
+   "ObjectListField": [
+    {
+     "p": "1"
+    }
+   ],
+   "ListField": [
+    "x"
+   ]
+  },
+  {
+   "t": "ab",
+   "s": "uy",
+   "n": "x"
+  },
+  {
+   "t": "ab",
+   "s": "uy",
+   "e": "x"
+  },
+  {
+   "t": "ab",
+   "s": "uy",
+   "ObjectListField": [
+    {}
+   ]
+  },
+  {
+   "t": "a",
+   "s": "zz"
+  }
+ ],
+ "validate_form_data": [
+  {
+   "errors": [
+    {
+     "field": "t",
+     "message": "The field t is required"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "errors": [
+    {
+     "field": "v",
+     "message": "The field v is required"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "errors": [
+    {
+     "field": "r",
+     "message": "Invalid option selected"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "errors": [
+    {
+     "field": "v",
+     "message": "The field v is required"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "errors": [
+    {
+     "field": "n",
+     "message": "Must be a valid number"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "errors": [
+    {
+     "field": "e",
+     "message": "Invalid email"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "errors": [
+    {
+     "field": "ObjectListField[0].p",
+     "message": "The field p is required"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "errors": [
+    {
+     "field": "t",
+     "message": "Minimum length is 2"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  }
+ ],
+ "validate_form_data_dynamic": [
+  {
+   "data": null,
+   "errors": [
+    {
+     "field": "t",
+     "message": "The field t is required"
+    },
+    {
+     "field": "s",
+     "message": "The field s is required"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "data": {
+    "s": "uy",
+    "t": "ab"
+   },
+   "errors": [],
+   "message": "Data validated successfully",
+   "success": true
+  },
+  {
+   "data": null,
+   "errors": [
+    {
+     "field": "r",
+     "message": "Invalid option selected"
+    },
+    {
+     "field": "v",
+     "message": "The field v is required"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "data": {
+    "ListField": [
+     "x"
+    ],
+    "ObjectListField": [
+     {
+      "p": "1"
+     }
+    ],
+    "f": "a.exe",
+    "g": [
+     "ar"
+    ],
+    "k": true,
+    "n": 5.0,
+    "s": "uy",
+    "t": "abc",
+    "u": "x"
+   },
+   "errors": [],
+   "message": "Data validated successfully",
+   "success": true
+  },
+  {
+   "data": null,
+   "errors": [
+    {
+     "field": "n",
+     "message": "Must be a valid number"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "data": null,
+   "errors": [
+    {
+     "field": "e",
+     "message": "Invalid email"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "data": null,
+   "errors": [
+    {
+     "field": "ObjectListField[0].p",
+     "message": "The field p is required"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  },
+  {
+   "data": null,
+   "errors": [
+    {
+     "field": "t",
+     "message": "Minimum length is 2"
+    },
+    {
+     "field": "s",
+     "message": "Invalid option: zz. Must be one of: ['uy', 'ar']"
+    }
+   ],
+   "message": "Data validation error",
+   "success": false
+  }
+ ],
+ "html": {
+  "html": "<form id=\"b3c587c1-2152-418b-a2b4-3bc2641a2ad4\" name=\"f\" enctype=\"application/x-www-form-urlencoded\">\t<fieldset id=\"group_bb05e382-4e7f-4f79-a61f-f27d5e7151b1\"><legend class=\"\">Grupo</legend><div class=\"form-field\"><label class=\"\" for=\"369c3d6b-1218-42f0-8422-5fcf53b47f5a\">T</label><input id=\"369c3d6b-1218-42f0-8422-5fcf53b47f5a\" name=\"t\" type=\"text\" required=\"required\"></div>\n<div class=\"form-field\"><label class=\"\" for=\"ef973156-cc16-4516-8e55-8f3cc8be14f4\">E</label><input id=\"ef973156-cc16-4516-8e55-8f3cc8be14f4\" name=\"e\" type=\"email\"></div>\n<div class=\"form-field\"><label class=\"\" for=\"1e113c3f-83ae-4255-bfd6-02101d1666ed\">N</label><input id=\"1e113c3f-83ae-4255-bfd6-02101d1666ed\" name=\"n\" type=\"number\"></div></fieldset>\n<div class=\"form-field\"><label class=\"\" for=\"d903a390-35ec-4d23-964c-6ae441557c33\">D</label><input id=\"d903a390-35ec-4d23-964c-6ae441557c33\" name=\"d\" type=\"date\"></div>\n<div class=\"form-field\"><label class=\"\" for=\"b4501839-a70e-4edb-b88a-b3704e442f9f\">S</label><select id=\"b4501839-a70e-4edb-b88a-b3704e442f9f\" name=\"s\" required=\"required\"><option value=\"uy\" selected=\"selected\">Uruguay</option><option value=\"ar\" >Argentina</option></select></div>\n<div class=\"form-field\"><label class=\"\" for=\"6508c404-5116-4602-a0e3-53b70c6470ca\">M</label><select id=\"6508c404-5116-4602-a0e3-53b70c6470ca\" name=\"m\" multiple=\"multiple\"><option value=\"uy\" selected=\"selected\">Uruguay</option><option value=\"ar\" >Argentina</option></select></div>\n<div class=\"form-field\"><label class=\"\" for=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c\">R</label><div class=\"radio-group\"><input id=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_uy\" name=\"r\" type=\"radio\" value=\"uy\" checked=\"checked\"><label for=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_uy\">Uruguay</label><input id=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_ar\" name=\"r\" type=\"radio\" value=\"ar\"><label for=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_ar\">Argentina</label></div></div>\n<div class=\"form-field\"><label class=\"\" for=\"787462d0-80cf-432f-a5bd-7f8325e069e9\">K</label><input id=\"787462d0-80cf-432f-a5bd-7f8325e069e9\" name=\"k\" type=\"checkbox\" value=\"on\" checked=\"checked\"></div>\n<div class=\"form-field\"><label class=\"\" for=\"a3cf6d8d-6e80-403f-af9c-edbb87290562\">G</label><div class=\"checkbox-group\"><input id=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_uy\" name=\"g\" type=\"checkbox\" value=\"uy\" checked=\"checked\"><label for=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_uy\">Uruguay</label><input id=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_ar\" name=\"g\" type=\"checkbox\" value=\"ar\"><label for=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_ar\">Argentina</label></div></div>\n<div class=\"form-field\"><label class=\"\" for=\"9b12518e-afb5-46fc-b769-ad5f6efad583\">F</label><input id=\"9b12518e-afb5-46fc-b769-ad5f6efad583\" name=\"f\" type=\"file\"></div>\n<input id=\"b214c27e-d4f8-4119-9e09-5ca01fe95394\" name=\"h\" type=\"hidden\" value=\"1\">\n<div class=\"form-field\"><label class=\"\" for=\"1f417e3e-b662-4d89-86a4-5c2e48bdb560\">U</label><input id=\"1f417e3e-b662-4d89-86a4-5c2e48bdb560\" name=\"u\" type=\"url\"></div>\n<div class=\"form-field\"><label class=\"\" for=\"ab101592-a3d5-4462-ad0f-56633d5174ad\">A</label><textarea id=\"ab101592-a3d5-4462-ad0f-56633d5174ad\" name=\"a\" rows=\"3\"></textarea></div>\n<div class=\"form-field\"><label class=\"\" for=\"4f872d9e-55ec-4a45-96d9-fa34d428fa08\">ListField</label><input id=\"4f872d9e-55ec-4a45-96d9-fa34d428fa08\" name=\"ListField\" type=\"list\"></div>\n<div class=\"form-field\"><label class=\"\" for=\"0dbe6750-30fa-4cbf-a054-1beaec7f0dd7\">ObjectListField</label><input id=\"0dbe6750-30fa-4cbf-a054-1beaec7f0dd7\" name=\"ObjectListField\" type=\"object-list\"></div>\n<div class=\"form-field\"><label class=\"\" for=\"a9782f18-f79d-486b-8078-643de26e5bb1\">V</label><input id=\"a9782f18-f79d-486b-8078-643de26e5bb1\" name=\"v\" type=\"text\" required=\"required\"></div>\t</form>",
+  "html_bootstrap4": "<form id=\"b3c587c1-2152-418b-a2b4-3bc2641a2ad4\" name=\"f\" class=\"needs-validation\" enctype=\"application/x-www-form-urlencoded\">\t<fieldset id=\"group_bb05e382-4e7f-4f79-a61f-f27d5e7151b1\" class=\"mb-4\"><legend class=\"h5 mb-3\">Grupo</legend><div class=\"form-group\"><label class=\"form-label\" for=\"369c3d6b-1218-42f0-8422-5fcf53b47f5a\">T</label><input id=\"369c3d6b-1218-42f0-8422-5fcf53b47f5a\" name=\"t\" type=\"text\" class=\"form-control\" required=\"required\"></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"ef973156-cc16-4516-8e55-8f3cc8be14f4\">E</label><input id=\"ef973156-cc16-4516-8e55-8f3cc8be14f4\" name=\"e\" type=\"email\" class=\"form-control\"></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"1e113c3f-83ae-4255-bfd6-02101d1666ed\">N</label><input id=\"1e113c3f-83ae-4255-bfd6-02101d1666ed\" name=\"n\" type=\"number\" class=\"form-control\"></div></fieldset>\n<div class=\"form-group\"><label class=\"form-label\" for=\"d903a390-35ec-4d23-964c-6ae441557c33\">D</label><input id=\"d903a390-35ec-4d23-964c-6ae441557c33\" name=\"d\" type=\"date\" class=\"form-control\"></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"b4501839-a70e-4edb-b88a-b3704e442f9f\">S</label><select id=\"b4501839-a70e-4edb-b88a-b3704e442f9f\" name=\"s\" class=\"form-control\" required=\"required\"><option value=\"uy\" selected=\"selected\">Uruguay</option><option value=\"ar\" >Argentina</option></select></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"6508c404-5116-4602-a0e3-53b70c6470ca\">M</label><select id=\"6508c404-5116-4602-a0e3-53b70c6470ca\" name=\"m\" class=\"form-control\" multiple=\"multiple\"><option value=\"uy\" selected=\"selected\">Uruguay</option><option value=\"ar\" >Argentina</option></select></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c\">R</label><div class=\"radio-group\"><input id=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_uy\" name=\"r\" type=\"radio\" value=\"uy\" checked=\"checked\"><label for=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_uy\">Uruguay</label><input id=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_ar\" name=\"r\" type=\"radio\" value=\"ar\"><label for=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_ar\">Argentina</label></div></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"787462d0-80cf-432f-a5bd-7f8325e069e9\">K</label><input id=\"787462d0-80cf-432f-a5bd-7f8325e069e9\" name=\"k\" type=\"checkbox\" class=\"form-control\" value=\"on\" checked=\"checked\"></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"a3cf6d8d-6e80-403f-af9c-edbb87290562\">G</label><div class=\"checkbox-group\"><input id=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_uy\" name=\"g\" type=\"checkbox\" value=\"uy\" checked=\"checked\"><label for=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_uy\">Uruguay</label><input id=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_ar\" name=\"g\" type=\"checkbox\" value=\"ar\"><label for=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_ar\">Argentina</label></div></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"9b12518e-afb5-46fc-b769-ad5f6efad583\">F</label><input id=\"9b12518e-afb5-46fc-b769-ad5f6efad583\" name=\"f\" type=\"file\" class=\"form-control\"></div>\n<input id=\"b214c27e-d4f8-4119-9e09-5ca01fe95394\" name=\"h\" type=\"hidden\" value=\"1\">\n<div class=\"form-group\"><label class=\"form-label\" for=\"1f417e3e-b662-4d89-86a4-5c2e48bdb560\">U</label><input id=\"1f417e3e-b662-4d89-86a4-5c2e48bdb560\" name=\"u\" type=\"url\" class=\"form-control\"></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"ab101592-a3d5-4462-ad0f-56633d5174ad\">A</label><textarea id=\"ab101592-a3d5-4462-ad0f-56633d5174ad\" name=\"a\" class=\"form-control\" rows=\"3\"></textarea></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"4f872d9e-55ec-4a45-96d9-fa34d428fa08\">ListField</label><input id=\"4f872d9e-55ec-4a45-96d9-fa34d428fa08\" name=\"ListField\" type=\"list\" class=\"form-control\"></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"0dbe6750-30fa-4cbf-a054-1beaec7f0dd7\">ObjectListField</label><input id=\"0dbe6750-30fa-4cbf-a054-1beaec7f0dd7\" name=\"ObjectListField\" type=\"object-list\" class=\"form-control\"></div>\n<div class=\"form-group\"><label class=\"form-label\" for=\"a9782f18-f79d-486b-8078-643de26e5bb1\">V</label><input id=\"a9782f18-f79d-486b-8078-643de26e5bb1\" name=\"v\" type=\"text\" class=\"form-control\" required=\"required\"></div>\t</form>",
+  "html_bootstrap5": "<form id=\"b3c587c1-2152-418b-a2b4-3bc2641a2ad4\" name=\"f\" class=\"needs-validation\" enctype=\"application/x-www-form-urlencoded\">\t<fieldset id=\"group_bb05e382-4e7f-4f79-a61f-f27d5e7151b1\" class=\"mb-4\"><legend class=\"h5 mb-3\">Grupo</legend><div class=\"mb-3\"><label class=\"form-label\" for=\"369c3d6b-1218-42f0-8422-5fcf53b47f5a\">T</label><input id=\"369c3d6b-1218-42f0-8422-5fcf53b47f5a\" name=\"t\" type=\"text\" class=\"form-control\" required=\"required\"></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"ef973156-cc16-4516-8e55-8f3cc8be14f4\">E</label><input id=\"ef973156-cc16-4516-8e55-8f3cc8be14f4\" name=\"e\" type=\"email\" class=\"form-control\"></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"1e113c3f-83ae-4255-bfd6-02101d1666ed\">N</label><input id=\"1e113c3f-83ae-4255-bfd6-02101d1666ed\" name=\"n\" type=\"number\" class=\"form-control\"></div></fieldset>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"d903a390-35ec-4d23-964c-6ae441557c33\">D</label><input id=\"d903a390-35ec-4d23-964c-6ae441557c33\" name=\"d\" type=\"date\" class=\"form-control\"></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"b4501839-a70e-4edb-b88a-b3704e442f9f\">S</label><select id=\"b4501839-a70e-4edb-b88a-b3704e442f9f\" name=\"s\" class=\"form-control\" required=\"required\"><option value=\"uy\" selected=\"selected\">Uruguay</option><option value=\"ar\" >Argentina</option></select></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"6508c404-5116-4602-a0e3-53b70c6470ca\">M</label><select id=\"6508c404-5116-4602-a0e3-53b70c6470ca\" name=\"m\" class=\"form-control\" multiple=\"multiple\"><option value=\"uy\" selected=\"selected\">Uruguay</option><option value=\"ar\" >Argentina</option></select></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c\">R</label><div class=\"radio-group\"><input id=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_uy\" name=\"r\" type=\"radio\" value=\"uy\" checked=\"checked\"><label for=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_uy\">Uruguay</label><input id=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_ar\" name=\"r\" type=\"radio\" value=\"ar\"><label for=\"73ff2c36-21af-4980-98b8-bdf14dfeb17c_ar\">Argentina</label></div></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"787462d0-80cf-432f-a5bd-7f8325e069e9\">K</label><input id=\"787462d0-80cf-432f-a5bd-7f8325e069e9\" name=\"k\" type=\"checkbox\" class=\"form-control\" value=\"on\" checked=\"checked\"></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"a3cf6d8d-6e80-403f-af9c-edbb87290562\">G</label><div class=\"checkbox-group\"><input id=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_uy\" name=\"g\" type=\"checkbox\" value=\"uy\" checked=\"checked\"><label for=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_uy\">Uruguay</label><input id=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_ar\" name=\"g\" type=\"checkbox\" value=\"ar\"><label for=\"a3cf6d8d-6e80-403f-af9c-edbb87290562_ar\">Argentina</label></div></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"9b12518e-afb5-46fc-b769-ad5f6efad583\">F</label><input id=\"9b12518e-afb5-46fc-b769-ad5f6efad583\" name=\"f\" type=\"file\" class=\"form-control\"></div>\n<input id=\"b214c27e-d4f8-4119-9e09-5ca01fe95394\" name=\"h\" type=\"hidden\" value=\"1\">\n<div class=\"mb-3\"><label class=\"form-label\" for=\"1f417e3e-b662-4d89-86a4-5c2e48bdb560\">U</label><input id=\"1f417e3e-b662-4d89-86a4-5c2e48bdb560\" name=\"u\" type=\"url\" class=\"form-control\"></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"ab101592-a3d5-4462-ad0f-56633d5174ad\">A</label><textarea id=\"ab101592-a3d5-4462-ad0f-56633d5174ad\" name=\"a\" class=\"form-control\" rows=\"3\"></textarea></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"4f872d9e-55ec-4a45-96d9-fa34d428fa08\">ListField</label><input id=\"4f872d9e-55ec-4a45-96d9-fa34d428fa08\" name=\"ListField\" type=\"list\" class=\"form-control\"></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"0dbe6750-30fa-4cbf-a054-1beaec7f0dd7\">ObjectListField</label><input id=\"0dbe6750-30fa-4cbf-a054-1beaec7f0dd7\" name=\"ObjectListField\" type=\"object-list\" class=\"form-control\"></div>\n<div class=\"mb-3\"><label class=\"form-label\" for=\"a9782f18-f79d-486b-8078-643de26e5bb1\">V</label><input id=\"a9782f18-f79d-486b-8078-643de26e5bb1\" name=\"v\" type=\"text\" class=\"form-control\" required=\"required\"></div>\t</form>"
+ }
+}

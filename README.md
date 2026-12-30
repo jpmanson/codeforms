@@ -41,7 +41,7 @@ codeforms defines forms as **data**: a Pydantic model that round-trips losslessl
 | 🌍 **i18n out of the box** | English and Spanish included; register any locale at runtime. Validation messages follow the active locale. |
 | 🧩 **Extensible by design** | Register your own field types with `register_field_type()` — no core changes, full serialization support. |
 | 🔗 **Interoperable** | JSON Schema draft-07 export works with [React JSON Schema Form](https://github.com/rjsf-team/react-jsonschema-form), [Angular Formly](https://formly.dev/) and any JSON Schema validator. |
-| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~800 tests in CI. |
+| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. 800 tests in CI. |
 
 ### Where it fits
 
@@ -258,10 +258,7 @@ Validation behavior:
 - Required nested subfields are enforced.
 - Validation errors include nested paths like `parallel_approvals[0].label`.
 
-Current limitation:
-
-- `ObjectListField` is fully supported in backend validation and JSON Schema export.
-- Rich repeatable HTML UI generation is not implemented yet. If you need an interactive editor, prefer consuming the exported `json_schema` from your frontend.
+The HTML of a [strict form](#strict-forms) has buttons to add and remove rows. Common forms do not render an editor for the rows: use a strict form, or the exported `json_schema` from your frontend.
 
 ## Data Validation
 
@@ -323,7 +320,7 @@ This approach integrates seamlessly with API backends like FastAPI or Flask, sin
 
 ### Deprecated Functions
 
-These keep working as before, but emit a `DeprecationWarning`:
+These keep working as before in every 1.x version, but emit a `DeprecationWarning`:
 
 | Deprecated | Use |
 |---|---|
@@ -985,12 +982,17 @@ See [`examples/custom_fields.py`](examples/custom_fields.py) for a full working 
 
 ## Compatibility Guarantees
 
-codeforms takes backward compatibility seriously:
+From 1.0, codeforms follows [semantic versioning](https://semver.org/). No 1.x version will break:
 
-- Existing usage — `Form(fields=[...])`, `form.fields`, `validate_data()`, `validate_form_data()`, current HTML output — keeps working without code changes.
-- New schema keys are **additive and optional**; previously serialized forms load unchanged.
-- Dynamic behavior (visibility, dependent options, wizards) is **disabled by default** and enabled explicitly.
-- Legacy paths get a deprecation warning for at least one minor release before removal in a major release.
+- **Saved forms.** A form serialized by an older version loads unchanged. New keys are additive and optional. The tests load a form saved by 0.2.4 and check its validation and HTML.
+- **The public API**: what you can import from `codeforms` and `codeforms.fastapi`. Other modules, and names that start with `_`, are internal.
+- **Common forms.** They validate and render as before. New rules are opt-in, through `strict=True` or new attributes.
+- **Deprecated functions.** `validate_form_data()`, `validate_form_data_dynamic()` and `Form.validate_data()` [keep working](#deprecated-functions), with a `DeprecationWarning`.
+
+These can change in a minor version:
+
+- The text of the messages, and the ids and classes of the HTML of strict forms and `form.view()`. The `code` of import and export issues does not change.
+- Fixes that make a form enforce what it declares, or an export match it. The [changelog](CHANGELOG.md) lists them.
 
 ## Examples
 
