@@ -388,6 +388,24 @@ print(dict_output)
 
 HTML export can also generate a `<script>` block for basic client-side validation, derived from the same field constraints used on the server — so the two can't drift apart. All rendered values are HTML-escaped.
 
+### Accessibility
+
+The HTML of a [strict form](#strict-forms) works with screen readers and the keyboard:
+
+- The help and the error are read with each field, and the options are grouped under their label.
+- On submit, the focus goes to the first error and the number of errors is announced.
+- The rows of a list are numbered. Adding or removing one moves the focus.
+
+Set `autocomplete` on fields about the user: `TextField(name="email", label="Email", attributes={"autocomplete": "email"})`.
+
+In a common form, ask for it. The option links the help and groups the options:
+
+```python
+form.export("html", accessible=True)
+```
+
+Your page is still responsible for its language, its headings and its colors. Fixed texts (`ContentField`) start at `<h3>`, so the page needs an `<h1>` and an `<h2>`.
+
 ### JSON Schema Export
 
 Generate a standard [JSON Schema (draft-07)](http://json-schema.org/draft-07/schema#) from any form. The resulting schema is compatible with tools like [Angular Formly](https://formly.dev/) and any JSON Schema validator. To draw the form with React JSON Schema Form, use [`to_rjsf()`](#react-json-schema-form).
@@ -1040,7 +1058,8 @@ These can change in a minor version:
 - [x] Conditional visibility, dependent options, multi-step wizards
 - [x] JSON Schema (draft-07) export
 - [x] Export to react-jsonschema-form (`uiSchema`)
-- [ ] Richer HTML export: `aria-*` accessibility attributes, Tailwind support
+- [x] Accessible HTML export
+- [ ] Tailwind support
 - [x] FastAPI integration (`FormDependency`)
 - [ ] Django bridge (convert to/from a Django `Form`)
 - [x] Import from and export to Camunda / form-js schemas

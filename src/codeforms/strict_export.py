@@ -41,20 +41,27 @@ def strict_field_to_html(field: FormFieldBase, output_format: str) -> str:
 
     is_bs5 = output_format == ExportFormat.BOOTSTRAP5.value
     label = html_text(field.label or field.name)
+    is_choice = kind == "radio" or (kind == "checkbox" and is_multiple(field))
     if field.required and not field.readonly:
-        label += ' <span class="text-danger" aria-hidden="true">*</span>'
+        # Un ``group`` no admite ``aria-required``: ahí se lee el asterisco
+        is_group = kind == "object-list" or (kind == "checkbox" and is_choice)
+        hidden = "" if is_group else ' aria-hidden="true"'
+        label += f' <span class="text-danger"{hidden}>*</span>'
     help_html = (
-        f'<small class="form-text text-muted">{html_text(field.help_text)}</small>'
+        f'<small class="form-text text-muted" id="{field.id}_help">'
+        f"{html_text(field.help_text)}</small>"
         if field.help_text
         else ""
     )
-    error_html = '<div class="cf-error text-danger small" role="alert" hidden></div>'
+    error_html = (
+        f'<div class="cf-error text-danger small" id="{field.id}_error" hidden></div>'
+    )
     label_css = "form-label" if is_bs5 else ""
 
     if kind == "checkbox" and not is_multiple(field):
         checked = initially_checked(field)
         body = _choice("checkbox", field, str(field.id), field.value, label, checked)
-    elif kind == "radio" or (kind == "checkbox" and is_multiple(field)):
+    elif is_choice:
         chosen = initial_choices(field)
         choices = "".join(
             _choice(
@@ -67,19 +74,42 @@ def strict_field_to_html(field: FormFieldBase, output_format: str) -> str:
             )
             for index, option in enumerate(all_options(field))
         )
-        role = "radiogroup" if kind == "radio" else "group"
         body = (
             f'<div class="{label_css}" id="{field.id}_label">{label}</div>'
-            f'<div role="{role}" aria-labelledby="{field.id}_label">{choices}</div>'
+            f"<div {_group_attributes(field, kind)}>{choices}</div>"
         )
     elif kind == "object-list":
-        body = f'<div class="{label_css}">{label}</div>{_object_list(field, is_bs5)}'
+        body = (
+            f'<div class="{label_css}" id="{field.id}_label">{label}</div>'
+            f"{_object_list(field, is_bs5)}"
+        )
     else:
         body = (
             f'<label class="{label_css}" for="{field.id}">{label}</label>'
             f"{_control(field, is_bs5)}"
         )
     return f"{opening}{body}{help_html}{error_html}</div>"
+
+
+def _described_by(field: FormFieldBase) -> str:
+    """La ayuda y el error, para que se lean al llegar al campo."""
+    ids = [field.attributes.get("aria-describedby"), f"{field.id}_error"]
+    if field.help_text:
+        ids.insert(1, f"{field.id}_help")
+    return " ".join(item for item in ids if item)
+
+
+def _group_attributes(field: FormFieldBase, kind: str) -> str:
+    is_radio = kind == "radio"
+    is_required = is_radio and field.required and not field.readonly
+    return attrs_to_str(
+        {
+            "role": "radiogroup" if is_radio else "group",
+            "aria-labelledby": f"{field.id}_label",
+            "aria-describedby": _described_by(field),
+            "aria-required": "true" if is_required else "",
+        }
+    )
 
 
 def _choice(
@@ -94,6 +124,10 @@ def _choice(
         "checked": "checked" if checked else "",
         "disabled": "disabled" if field.readonly else "",
     }
+    if kind == "checkbox" and not is_multiple(field):
+        attributes["aria-describedby"] = _described_by(field)
+        if field.required and not field.readonly:
+            attributes["aria-required"] = "true"
     return (
         f'<div class="form-check"><input {attrs_to_str(attributes)}>'
         f'<label class="form-check-label" for="{html_attr(html_id)}">{label}</label></div>'
@@ -107,12 +141,17 @@ def _control(field: FormFieldBase, is_bs5: bool) -> str:
         "name": field.name,
         "class": "form-control",
         "placeholder": field.placeholder,
-        "aria-required": "true" if field.required else "",
+        "aria-required": "true" if field.required and not field.readonly else "",
     }
     # Los demás atributos (store_to, load_from...) son del servidor
     attributes.update(
-        {k: v for k, v in field.attributes.items() if k.startswith("data-")}
+        {
+            k: v
+            for k, v in field.attributes.items()
+            if k.startswith(("data-", "aria-")) or k in ("autocomplete", "inputmode")
+        }
     )
+    attributes["aria-describedby"] = _described_by(field)
     if kind == "select":
         if is_bs5:
             attributes["class"] = "form-select"
@@ -221,6 +260,10 @@ def _object_list(field: FormFieldBase, is_bs5: bool) -> str:
         control = control.replace(
             f'name="{html_attr(sub.name)}"', f'data-cf-sub="{html_attr(sub.name)}"', 1
         )
+        # El error de una lista es uno solo, y lo asocia el JavaScript
+        control = control.replace(
+            f' aria-describedby="{html_attr(_described_by(sub))}"', "", 1
+        )
         cells.append(
             f'<div class="col" data-cf-cell="{html_attr(sub.name)}">{control}</div>'
         )
@@ -238,9 +281,10 @@ def _object_list(field: FormFieldBase, is_bs5: bool) -> str:
     )
     row_css = "row align-items-end mb-2"
     return (
-        f'<div data-cf-list><input type="hidden" name="{html_attr(field.name)}" '
+        f"<div data-cf-list {_group_attributes(field, 'object-list')}>"
+        f'<input type="hidden" name="{html_attr(field.name)}" '
         f'value="{html_attr(value)}"><div data-cf-rows></div>'
-        f'<template><div class="{row_css}" data-cf-row>{"".join(cells)}{remove}</div></template>'
+        f'<template><div class="{row_css}" data-cf-row role="group">{"".join(cells)}{remove}</div></template>'
         f"{add}</div>"
     )
 
@@ -300,12 +344,11 @@ def strict_runtime(form: Any, element_id: str) -> str:
         "id": element_id,
         "fields": [_field_config(field) for field in form.fields],
         "messages": {
-            key: t(name)
-            for key, name in {
-                "email": "email.invalid",
-                "url": "url.invalid_scheme",
-                "number": "number.invalid",
-            }.items()
+            "email": t("email.invalid"),
+            "url": t("url.invalid_scheme"),
+            "number": t("number.invalid"),
+            "row": t("export.row", number="{number}"),
+            "summary": t("export.error_summary", count="{count}"),
         },
     }
     # "<" escapado: un texto con "</script>" cerraría el bloque

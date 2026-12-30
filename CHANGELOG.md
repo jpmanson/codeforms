@@ -2,6 +2,18 @@
 
 Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
 
+## 1.2.0 — 2026-12-30
+
+### Added
+
+- Accessible HTML in strict forms. Screen readers read the help and the error of each field, only the controls with an error are marked, rows are numbered, and adding or removing a row moves the focus.
+- `form.export("html", accessible=True)` links the help and groups the options of a common form. Without it, the HTML does not change.
+- Strict forms render the `autocomplete`, `inputmode` and `aria-*` attributes of text fields and selects.
+
+### Changed
+
+- In a strict form, an error is updated when the field changes, without waiting for the next submit.
+
 ## 1.1.0 — 2026-12-30
 
 ### Added

@@ -424,6 +424,15 @@ def group_to_html(group, **kwargs) -> str:
         desc_class = "text-muted small mb-3" if is_bootstrap else "group-description"
         description_html = f'<p class="{desc_class}">{html_text(group.description)}</p>'
 
+    # El HTML de los formularios comunes no cambia si no se pide
+    if group.description and (kwargs.get("strict") or kwargs.get("accessible")):
+        description_id = f"group_{group.id}_description"
+        fieldset_attrs.setdefault("aria-describedby", description_id)
+        attrs_str = attrs_to_str(fieldset_attrs)
+        description_html = description_html.replace(
+            "<p ", f'<p id="{description_id}" ', 1
+        )
+
     # Construir el HTML del fieldset
     html = f"<fieldset {attrs_str}>"
     html += f'<legend class="{legend_class}">{html_text(group.title)}</legend>'
@@ -463,6 +472,11 @@ def step_to_html(step, **kwargs) -> str:
     }
     step_attrs.update(step.attributes)
 
+    title_id = ""
+    if kwargs.get("strict") or kwargs.get("accessible"):
+        title_id = f' id="step_{step.id}_title"'
+        step_attrs.setdefault("aria-labelledby", f"step_{step.id}_title")
+
     attrs_str = attrs_to_str(step_attrs)
 
     # Generar HTML del contenido (campos y/o grupos)
@@ -481,7 +495,7 @@ def step_to_html(step, **kwargs) -> str:
         description_html = f'<p class="{desc_class}">{html_text(step.description)}</p>'
 
     html = f"<section {attrs_str}>"
-    html += f'<h2 class="{title_class}">{html_text(step.title)}</h2>'
+    html += f'<h2 class="{title_class}"{title_id}>{html_text(step.title)}</h2>'
     html += description_html
     html += content_html
     html += "</section>"
@@ -557,6 +571,41 @@ def form_to_html(form: Form, **kwargs) -> str:
     return html
 
 
+def _accessible_field(field: FormFieldBase, options: Dict[str, Any]) -> str:
+    """El HTML común con la ayuda asociada al campo y las opciones agrupadas."""
+    html = field_to_html(field, **{**options, "accessible": False})
+    help_id = f"{field.id}_help"
+    describedby = ""
+    if field.help_text:
+        ids = f"{field.attributes.get('aria-describedby', '')} {help_id}".strip()
+        describedby = f' aria-describedby="{html_attr(ids)}"'
+        start = html.rindex("<small ")
+        html = f'{html[:start]}<small id="{help_id}"{html[start + 6 :]}'
+
+    if hasattr(field, "options") and field.field_type_value != "select":
+        # El ``for`` de la etiqueta no apunta a ningún control: nombra al grupo
+        is_radio = field.field_type_value == "radio"
+        css = "radio-group" if is_radio else "checkbox-group"
+        role = "radiogroup" if is_radio else "group"
+        required = ' aria-required="true"' if is_radio and field.required else ""
+        label_id = f"{field.id}_label"
+        html = html.replace(f' for="{field.id}">', f' id="{label_id}">', 1)
+        html = html.replace("<label ", "<div ", 1).replace("</label>", "</div>", 1)
+        return html.replace(
+            f'<div class="{css}">',
+            f'<div class="{css}" role="{role}" aria-labelledby="{label_id}"'
+            f"{describedby}{required}>",
+            1,
+        )
+    control = f' id="{field.id}"'
+    if describedby:
+        own = field.attributes.get("aria-describedby")
+        if own:
+            html = html.replace(f' aria-describedby="{html_attr(own)}"', "", 1)
+        html = html.replace(control, f"{control}{describedby}", 1)
+    return html
+
+
 def field_to_html(field: FormFieldBase, **kwargs) -> str:
     """Genera la representación HTML del campo"""
     output_format = kwargs.get("output_format", ExportFormat.HTML.value)
@@ -583,6 +632,9 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
         from codeforms.strict_export import strict_field_to_html
 
         return strict_field_to_html(field, output_format)
+
+    if kwargs.get("accessible") and field.field_type_value != "hidden":
+        return _accessible_field(field, kwargs)
 
     # Un campo oculto no lleva label, clases de presentacion ni wrapper: el
     # <div class="form-group"> reservaba espacio vertical visible por cada
