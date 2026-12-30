@@ -127,7 +127,10 @@ def build_form():
         strict=True,
         content=[
             SelectField(
-                name="pais", label="P", options=options("ar", "uy", "aq"), default_value="uy"
+                name="pais",
+                label="P",
+                options=options("ar", "uy", "aq"),
+                default_value="uy",
             ),
             SelectField(
                 name="ciudad",
@@ -149,7 +152,9 @@ def build_form():
             ),
             TextareaField(name="nota", label="T", maxlength=5),
             FileField(name="pdf", label="A", accept=".pdf", max_size=10),
-            FileField(name="fotos", label="F", accept="image/*", multiple=True, max_files=2),
+            FileField(
+                name="fotos", label="F", accept="image/*", multiple=True, max_files=2
+            ),
             FileField(name="csv", label="V", accept="text/csv"),
             ObjectListField(
                 name="l",

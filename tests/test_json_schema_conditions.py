@@ -29,7 +29,9 @@ def options(*values):
 
 
 def target(*rules, **extra):
-    return TextField(name="x", label="X", required=True, visible_when=list(rules), **extra)
+    return TextField(
+        name="x", label="X", required=True, visible_when=list(rules), **extra
+    )
 
 
 def make(*content, strict=True):
@@ -109,12 +111,16 @@ def test_only_conditional_fields_move_out_of_required():
 def test_conditions_that_cannot_be_expressed_leave_the_field_optional():
     date_rule = rule("gt", "2026-01-01")
     for rules in ([date_rule], [VisibilityRule(any_of=[date_rule, rule("is_empty")])]):
-        schema = make(DateField(name="a", label="A"), target(*rules)).export("json_schema")
+        schema = make(DateField(name="a", label="A"), target(*rules)).export(
+            "json_schema"
+        )
         assert not {"required", "allOf"} & set(schema["output"])
 
 
 def test_conditions_inside_a_list():
-    form = make(ObjectListField(name="l", label="L", fields=[TEXT, target(rule("equals", "p"))]))
+    form = make(
+        ObjectListField(name="l", label="L", fields=[TEXT, target(rule("equals", "p"))])
+    )
     for row in ({"a": "q"}, {"a": "p"}, {"a": "p", "x": "1"}):
         data = {"l": [row]}
         assert accepts(form, data) is validate_submission(form, data)["success"], row
@@ -123,8 +129,14 @@ def test_conditions_inside_a_list():
 @pytest.mark.parametrize(
     "parent, samples",
     [
-        (SelectField(name="a", label="A", options=options("p", "q", "r")), ["p", "q", "r"]),
-        (RadioField(name="a", label="A", options=options("p", "q", "r")), ["p", "q", "r"]),
+        (
+            SelectField(name="a", label="A", options=options("p", "q", "r")),
+            ["p", "q", "r"],
+        ),
+        (
+            RadioField(name="a", label="A", options=options("p", "q", "r")),
+            ["p", "q", "r"],
+        ),
         (
             CheckboxGroupField(name="a", label="A", options=options("p", "q", "r")),
             [["p"], ["r"], ["q", "r"]],
@@ -160,7 +172,9 @@ def test_dependent_options_of_a_checkbox():
 def test_read_only_fields_are_not_required_in_strict_forms():
     field = TextField(name="a", label="A", required=True, readonly=True)
     assert "required" not in make(field).export("json_schema")["output"]
-    assert make(field, strict=False).export("json_schema")["output"]["required"] == ["a"]
+    assert make(field, strict=False).export("json_schema")["output"]["required"] == [
+        "a"
+    ]
 
 
 @pytest.mark.parametrize(

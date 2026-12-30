@@ -68,7 +68,10 @@ def codes(issues):
         ({"type": "boolean"}, CheckboxField),
         ({"type": "array", "items": {"type": "string"}}, ListField),
         ({"type": "array", "items": {"enum": ["x", "y"]}}, SelectField),
-        ({"type": "array", "items": {"properties": {"b": {"type": "string"}}}}, ObjectListField),
+        (
+            {"type": "array", "items": {"properties": {"b": {"type": "string"}}}},
+            ObjectListField,
+        ),
         ({"minLength": 2}, TextField),
     ],
 )
@@ -78,7 +81,13 @@ def test_each_type_has_a_field(schema, expected):
 
 def test_annotations():
     result = field(
-        {"type": "string", "title": "T", "description": "D", "default": "x", "readOnly": True}
+        {
+            "type": "string",
+            "title": "T",
+            "description": "D",
+            "default": "x",
+            "readOnly": True,
+        }
     )
     assert (result.label, result.help_text) == ("T", "D")
     assert (result.default_value, result.readonly) == ("x", True)
@@ -129,11 +138,17 @@ def test_pydantic_model():
     assert form.fields[1].label == "color" and form.fields[1].default_value == "rojo"
 
     sent = {"email": "a@example.com", "color": "azul", "otro": "", "total": "2.5"}
-    good = validate_submission(form, {**sent, "items": '[{"nombre": "x", "cantidad": "2"}]'})
+    good = validate_submission(
+        form, {**sent, "items": '[{"nombre": "x", "cantidad": "2"}]'}
+    )
     order = Order.model_validate(good["data"])
     assert (order.color, order.total, order.items[0].cantidad) == (Color.azul, 2.5, 2)
     bad = validate_submission(form, {**sent, "total": 0, "items": [{"cantidad": 0}]})
-    assert [e["field"] for e in bad["errors"]] == ["total", "items[0].nombre", "items[0].cantidad"]
+    assert [e["field"] for e in bad["errors"]] == [
+        "total",
+        "items[0].nombre",
+        "items[0].cantidad",
+    ]
 
 
 # --- Las mismas reglas que el esquema ---
@@ -153,7 +168,10 @@ NUMBERS = [-2, 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 7, 10]
         ({"type": "number", "exclusiveMinimum": 0, "maximum": 5}, NUMBERS),
         ({"type": "number", "multipleOf": 2, "minimum": 1}, NUMBERS),
         ({"type": "number", "multipleOf": 0.5, "minimum": -2}, NUMBERS),
-        ({"type": "string", "minLength": 2, "maxLength": 3}, ["a", "ab", "abc", "abcd"]),
+        (
+            {"type": "string", "minLength": 2, "maxLength": 3},
+            ["a", "ab", "abc", "abcd"],
+        ),
         ({"type": "string", "pattern": "b"}, ["b", "ab", "a"]),
         ({"type": "string", "pattern": "^b"}, ["b", "ab", "bc"]),
         ({"type": "string", "pattern": "^a|b$"}, ["ax", "xb", "xax"]),
@@ -217,14 +235,22 @@ def test_round_trip():
             EmailField(
                 name="e",
                 label="E",
-                validation_rules=[ValidationRule(type="maxlength", value=9, message="m")],
+                validation_rules=[
+                    ValidationRule(type="maxlength", value=9, message="m")
+                ],
             ),
             NumberField(name="n", label="N", min_value=1, max_value=9, step=1),
             CheckboxField(name="k", label="K", required=True),
             CheckboxField(name="j", label="J"),
-            SelectField(name="s", label="S", options=options("x", "y"), default_value="x"),
             SelectField(
-                name="m", label="M", options=options("x", "y"), multiple=True, max_selected=2
+                name="s", label="S", options=options("x", "y"), default_value="x"
+            ),
+            SelectField(
+                name="m",
+                label="M",
+                options=options("x", "y"),
+                multiple=True,
+                max_selected=2,
             ),
             ObjectListField(
                 name="l",
@@ -238,7 +264,11 @@ def test_round_trip():
             TextField(name="c1", label="1", **when(rule("s", "equals", "x"))),
             TextField(name="c2", label="2", **when(rule("s", "not_equals", "x"))),
             TextField(name="c3", label="3", **when(rule("s", "not_in", ["x"]))),
-            TextField(name="c4", label="4", **when(rule("n", "gte", 5), rule("j", "equals", False))),
+            TextField(
+                name="c4",
+                label="4",
+                **when(rule("n", "gte", 5), rule("j", "equals", False)),
+            ),
             TextField(name="c5", label="5", **when(rule("m", "contains", "x"))),
             TextField(name="c6", label="6", **when(rule("m", "not_contains", "x"))),
             TextField(name="c7", label="7", **when(rule("t", "is_empty"))),
@@ -246,7 +276,9 @@ def test_round_trip():
             TextField(
                 name="c9",
                 label="9",
-                **when(VisibilityRule(any_of=[rule("s", "in", ["x"]), rule("n", "lt", 3)])),
+                **when(
+                    VisibilityRule(any_of=[rule("s", "in", ["x"]), rule("n", "lt", 3)])
+                ),
             ),
         ],
     )
@@ -276,7 +308,10 @@ def test_field_declared_in_then():
         {"tipo": TIPO},
         **{
             "if": {"properties": {"tipo": {"const": "b"}}, "required": ["tipo"]},
-            "then": {"properties": {"motivo": {"type": "string"}}, "required": ["motivo"]},
+            "then": {
+                "properties": {"motivo": {"type": "string"}},
+                "required": ["motivo"],
+            },
         },
     )
     assert (result.errors, result.warnings) == ([], [])
@@ -288,8 +323,17 @@ def test_field_declared_in_then():
 def test_condition_without_required_also_holds_when_missing():
     schema = {
         "type": "object",
-        "properties": {"tipo": TIPO, "x": {"type": "string"}, "si": {"type": "boolean"}},
-        "allOf": [{"if": {"properties": {"tipo": {"const": "b"}}}, "then": {"required": ["x"]}}],
+        "properties": {
+            "tipo": TIPO,
+            "x": {"type": "string"},
+            "si": {"type": "boolean"},
+        },
+        "allOf": [
+            {
+                "if": {"properties": {"tipo": {"const": "b"}}},
+                "then": {"required": ["x"]},
+            }
+        ],
     }
     form = from_json_schema(schema).form
     for data in ({}, {"tipo": "a"}, {"tipo": "b"}, {"tipo": "b", "x": "1"}):
@@ -308,7 +352,10 @@ def test_dependent_required(keyword):
 
 def test_conditions_that_cannot_be_expressed():
     text = {"type": "string"}
-    condition = {"if": {"properties": {"a": {"pattern": "x"}}}, "then": {"required": ["b"]}}
+    condition = {
+        "if": {"properties": {"a": {"pattern": "x"}}},
+        "then": {"required": ["b"]},
+    }
     result = convert({"a": text, "b": text}, allOf=[condition])
     assert codes(result.warnings) == [("", "schema.condition_ignored")]
     assert not result.form.fields[1].required
@@ -346,7 +393,10 @@ def test_a_field_required_in_two_cases():
         ({}, "schema.unknown_type"),
         (True, "schema.unknown_type"),
         ({"type": "array"}, "schema.unknown_type"),
-        ({"type": "array", "items": {"type": "array", "items": {}}}, "schema.nested_list"),
+        (
+            {"type": "array", "items": {"type": "array", "items": {}}},
+            "schema.nested_list",
+        ),
         ({"type": ["string", "number"]}, "schema.unsupported"),
         ({"anyOf": [{"type": "string"}, {"type": "number"}]}, "schema.unsupported"),
         ({"allOf": [{"minLength": 1}, {"minLength": 2}]}, "schema.unsupported"),
@@ -371,8 +421,16 @@ def test_errors(schema, code):
         ({"type": "string", "format": "uuid"}, "a", "schema.format"),
         ({"type": "integer", "enum": [1, 2]}, "a", "schema.options_as_text"),
         ({"type": "string", "raro": 1}, "a", "schema.ignored"),
-        ({"type": "array", "items": {"type": "integer"}}, "a[]", "schema.integer_items"),
-        ({"type": "array", "items": {"type": "string", "minLength": 2}}, "a[]", "schema.ignored"),
+        (
+            {"type": "array", "items": {"type": "integer"}},
+            "a[]",
+            "schema.integer_items",
+        ),
+        (
+            {"type": "array", "items": {"type": "string", "minLength": 2}},
+            "a[]",
+            "schema.ignored",
+        ),
     ],
 )
 def test_warnings(schema, path, code):
@@ -389,10 +447,14 @@ def test_errors_inside_a_list_and_locale():
 
 
 def test_missing_property():
-    assert codes(convert({}, required=["z"]).errors) == [("z", "schema.missing_property")]
+    assert codes(convert({}, required=["z"]).errors) == [
+        ("z", "schema.missing_property")
+    ]
 
 
-@pytest.mark.parametrize("schema", ["no es json", "[]", "{}", [], None, {"type": "string"}])
+@pytest.mark.parametrize(
+    "schema", ["no es json", "[]", "{}", [], None, {"type": "string"}]
+)
 def test_not_an_object(schema):
     assert codes(from_json_schema(schema).errors) == [("", "schema.not_an_object")]
 
@@ -400,7 +462,13 @@ def test_not_an_object(schema):
 def test_root_reference():
     schema = {
         "$ref": "#/$defs/M",
-        "$defs": {"M": {"title": "M", "type": "object", "properties": {"a": {"type": "string"}}}},
+        "$defs": {
+            "M": {
+                "title": "M",
+                "type": "object",
+                "properties": {"a": {"type": "string"}},
+            }
+        },
     }
     assert from_json_schema(schema).form.name == "M"
 
@@ -426,7 +494,22 @@ def test_malformed_schemas_never_raise():
         }
     ]
     base["dependentRequired"] = {"color": ["otro"]}
-    junk = [None, True, 0, -1, 1e999, "x", "", [], [1], [None], {}, {"a": 1}, [{}], ["x", "x"]]
+    junk = [
+        None,
+        True,
+        0,
+        -1,
+        1e999,
+        "x",
+        "",
+        [],
+        [1],
+        [None],
+        {},
+        {"a": 1},
+        [{}],
+        ["x", "x"],
+    ]
     keywords = [
         "type", "enum", "const", "items", "allOf", "anyOf", "$ref", "pattern", "format",
         "minimum", "exclusiveMinimum", "multipleOf", "minLength", "minItems", "maxItems",

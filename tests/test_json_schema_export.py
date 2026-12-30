@@ -387,9 +387,7 @@ class TestTextareaFieldSchema:
     def test_textarea_field(self):
         form = Form(
             name="t",
-            fields=[
-                TextareaField(name="ta", label="TA", minlength=5, maxlength=500)
-            ],
+            fields=[TextareaField(name="ta", label="TA", minlength=5, maxlength=500)],
         )
         prop = form_to_json_schema(form)["properties"]["ta"]
 
@@ -461,9 +459,7 @@ class TestCommonAnnotations:
     def test_help_text_becomes_description(self):
         form = Form(
             name="t",
-            fields=[
-                TextField(name="x", label="X", help_text="Enter your name")
-            ],
+            fields=[TextField(name="x", label="X", help_text="Enter your name")],
         )
         prop = form_to_json_schema(form)["properties"]["x"]
 
@@ -596,9 +592,7 @@ class TestFullFormSchema:
                     help_text="Your legal name",
                 ),
                 EmailField(name="email", label="Email", required=True),
-                NumberField(
-                    name="age", label="Age", min_value=18, max_value=120
-                ),
+                NumberField(name="age", label="Age", min_value=18, max_value=120),
                 SelectField(
                     name="country",
                     label="Country",

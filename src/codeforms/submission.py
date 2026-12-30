@@ -54,7 +54,9 @@ def validate_submission(
     if step is None and not form.strict and not respect_visibility:
         result = _validate_all_fields(form, data)
     else:
-        result = _validate_visible_fields(form, data, respect_visibility is not False, step)
+        result = _validate_visible_fields(
+            form, data, respect_visibility is not False, step
+        )
     return {"data": None, "errors": [], **result}
 
 
@@ -81,7 +83,9 @@ def validate_strict(
 
 
 def is_empty(value: Any) -> bool:
-    return value is None or value == [] or (isinstance(value, str) and not value.strip())
+    return (
+        value is None or value == [] or (isinstance(value, str) and not value.strip())
+    )
 
 
 def is_multiple(field: FormFieldBase) -> bool:
@@ -176,7 +180,9 @@ def _validate_fields(
             )
             result[field.name] = rows
         else:
-            errors.extend({"field": path, "message": m} for m in _check(field, value, options))
+            errors.extend(
+                {"field": path, "message": m} for m in _check(field, value, options)
+            )
             result[field.name] = value
     return result, errors
 

@@ -76,14 +76,23 @@ def hide(*rules):
             EmailField(name="a", label="A"),
             {"type": "textfield", "validate": {"validationType": "email"}},
         ),
-        (UrlField(name="a", label="A"), {"type": "textfield", "properties": {"type": "url"}}),
+        (
+            UrlField(name="a", label="A"),
+            {"type": "textfield", "properties": {"type": "url"}},
+        ),
         (TextareaField(name="a", label="A", rows=3), {"type": "textarea"}),
         (
             NumberField(name="a", label="A", min_value=1, max_value=5, step=1),
             {"type": "number", "decimalDigits": 0, "validate": {"min": 1, "max": 5}},
         ),
-        (NumberField(name="a", label="A", step=0.25), {"decimalDigits": 2, "increment": 0.25}),
-        (NumberField(name="a", label="A", step=5), {"decimalDigits": 0, "increment": 5}),
+        (
+            NumberField(name="a", label="A", step=0.25),
+            {"decimalDigits": 2, "increment": 0.25},
+        ),
+        (
+            NumberField(name="a", label="A", step=5),
+            {"decimalDigits": 0, "increment": 5},
+        ),
         (DateField(name="a", label="A"), {"subtype": "date", "dateLabel": "A"}),
         (DateTimeField(name="a", label="A"), {"subtype": "datetime", "dateLabel": "A"}),
         (TimeField(name="a", label="A"), {"subtype": "time", "timeLabel": "A"}),
@@ -91,15 +100,26 @@ def hide(*rules):
             CheckboxField(name="a", label="A", required=True),
             {"type": "checkbox", "validate": {"required": True}},
         ),
-        (CheckboxGroupField(name="a", label="A", options=options("x")), {"type": "checklist"}),
+        (
+            CheckboxGroupField(name="a", label="A", options=options("x")),
+            {"type": "checklist"},
+        ),
         (RadioField(name="a", label="A", options=options("x")), {"type": "radio"}),
         (
             SelectField(name="a", label="A", options=options("x"), default_value="x"),
-            {"type": "select", "defaultValue": "x", "values": [{"label": "X", "value": "x"}]},
+            {
+                "type": "select",
+                "defaultValue": "x",
+                "values": [{"label": "X", "value": "x"}],
+            },
         ),
         (
             SelectField(
-                name="a", label="A", options=options("x"), multiple=True, default_value=["x"]
+                name="a",
+                label="A",
+                options=options("x"),
+                multiple=True,
+                default_value=["x"],
             ),
             {"type": "taglist", "defaultValue": ["x"]},
         ),
@@ -152,7 +172,10 @@ def test_validation_rules():
         ([rule("m", "is_empty")], "=m != null and count(m) != 0"),
         ([rule("d", "gt", "2026-01-01")], '=d = null or date(d) <= date("2026-01-01")'),
         # Sin paréntesis, form-js leería n in ((0) or k = false)
-        ([rule("n", "not_in", [0]), rule("k", "equals", True)], "=(n in (0)) or k != true"),
+        (
+            [rule("n", "not_in", [0]), rule("k", "equals", True)],
+            "=(n in (0)) or k != true",
+        ),
         (
             [VisibilityRule(any_of=[rule("n", "lt", 1), rule("t", "equals", "x")])],
             '=(n = null or n >= 1) and t != "x"',
@@ -168,7 +191,9 @@ def test_conditions(rules, expected):
 
 def test_condition_with_an_invalid_date():
     target = TextField(name="c", label="C", visible_when=[rule("d", "gt", "ayer")])
-    assert codes(export(*SOURCES, target).errors) == [("c", "formjs.condition_not_exported")]
+    assert codes(export(*SOURCES, target).errors) == [
+        ("c", "formjs.condition_not_exported")
+    ]
 
 
 @pytest.mark.parametrize(
@@ -186,7 +211,9 @@ def test_condition_that_cannot_be_written(condition):
 
 
 def test_condition_on_a_missing_field():
-    result = export(TextField(name="c", label="C", visible_when=[rule("z", "is_empty")]))
+    result = export(
+        TextField(name="c", label="C", visible_when=[rule("z", "is_empty")])
+    )
     assert codes(result.errors) == [("c", "formjs.condition_unknown")]
 
 
@@ -217,7 +244,10 @@ def test_text_read_as_an_expression_and_invalid_key():
     result = to_formjs(
         Form(
             name="f",
-            content=[TextField(name="a", label="=1 + 1"), TextField(name="b-c", label="B")],
+            content=[
+                TextField(name="a", label="=1 + 1"),
+                TextField(name="b-c", label="B"),
+            ],
         ),
         locale="es",
     )
@@ -240,13 +270,19 @@ def everything():
         [rule("s", "in", ["a", "b"])],
         [rule("m", "contains", "a")],
         [rule("m", "is_empty")],
-        [VisibilityRule(any_of=[rule("k", "equals", True), rule("m", "contains", "a")])],
+        [
+            VisibilityRule(
+                any_of=[rule("k", "equals", True), rule("m", "contains", "a")]
+            )
+        ],
     ]
     return Form(
         name="f",
         strict=True,
         content=[
-            FieldGroup(title="Datos", fields=[TextField(name="g", label="G", required=True)]),
+            FieldGroup(
+                title="Datos", fields=[TextField(name="g", label="G", required=True)]
+            ),
             *[field.model_copy() for field in SOURCES],
             *[
                 TextField(name=f"c{i}", label="C", visible_when=rules)
@@ -258,7 +294,10 @@ def everything():
                 fields=[
                     TextField(name="p", label="P"),
                     TextField(
-                        name="q", label="Q", required=True, visible_when=[rule("p", "equals", "z")]
+                        name="q",
+                        label="Q",
+                        required=True,
+                        visible_when=[rule("p", "equals", "z")],
                     ),
                 ],
             ),
@@ -299,7 +338,12 @@ def test_import_keeps_conditions_that_cannot_be_met():
 
 
 def test_import_condition_on_a_field_outside_the_list():
-    child = {"type": "textfield", "key": "b", "label": "B", "conditional": {"hide": "=a = 1"}}
+    child = {
+        "type": "textfield",
+        "key": "b",
+        "label": "B",
+        "conditional": {"hide": "=a = 1"},
+    }
     schema = {
         "type": "default",
         "components": [
@@ -307,4 +351,6 @@ def test_import_condition_on_a_field_outside_the_list():
             {"type": "dynamiclist", "path": "l", "label": "L", "components": [child]},
         ],
     }
-    assert "formjs.condition_in_list" in [issue.code for issue in from_formjs(schema).errors]
+    assert "formjs.condition_in_list" in [
+        issue.code for issue in from_formjs(schema).errors
+    ]

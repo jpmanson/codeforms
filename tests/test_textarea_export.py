@@ -11,7 +11,9 @@ def _export(field: TextareaField, output_format: str = "html_bootstrap4") -> str
     return form.export(output_format=output_format, id="form1")["output"]
 
 
-@pytest.mark.parametrize("output_format", ["html", "html_bootstrap4", "html_bootstrap5"])
+@pytest.mark.parametrize(
+    "output_format", ["html", "html_bootstrap4", "html_bootstrap5"]
+)
 def test_textarea_renders_as_textarea_tag(output_format):
     """Un textarea debe emitirse como <textarea>, nunca como <input>."""
     html = _export(TextareaField(name="comentario", label="Comentario"), output_format)

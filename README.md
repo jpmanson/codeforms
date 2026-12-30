@@ -1033,11 +1033,11 @@ pip install -e ".[dev]"
 pytest -q
 
 # Lint and format
-ruff check src/ tests/ examples/ --fix
-ruff format src/ tests/ examples/
+ruff check . --fix
+ruff format .
 ```
 
-CI runs `ruff check` and the tests on Python 3.9 to 3.14. The tests of the browser code need Chrome and are skipped without it.
+CI runs `ruff check`, `ruff format --check` and the tests on Python 3.9 to 3.14. The tests of the browser code need Chrome and are skipped without it.
 
 ## Contributing
 

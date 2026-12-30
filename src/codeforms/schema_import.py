@@ -209,7 +209,9 @@ class _Importer:
                 raise _Unsupported("schema.recursive")
             target = self._resolve(self._target(reference), (*seen, str(reference)))
             # El título de lo referido es el nombre de una clase, no el del campo
-            base = {key: value for key, value in target.schema.items() if key != "title"}
+            base = {
+                key: value for key, value in target.schema.items() if key != "title"
+            }
             if not seen and schema is self.root:
                 base = target.schema
             node = {**base, **node}
@@ -320,7 +322,9 @@ class _Importer:
         for name in required:
             if name not in properties:
                 self.report(prefix + name, "schema.missing_property")
-        self._ignored(node, prefix.rstrip("."), {"properties", "required", *_CONDITIONS})
+        self._ignored(
+            node, prefix.rstrip("."), {"properties", "required", *_CONDITIONS}
+        )
         return fields
 
     def _field(
@@ -403,7 +407,9 @@ class _Importer:
         self._ignored(node, path, known)
 
         name = node.get("format")
-        field_class = _FORMATS.get(name, TextField) if isinstance(name, str) else TextField
+        field_class = (
+            _FORMATS.get(name, TextField) if isinstance(name, str) else TextField
+        )
         if name is not None and field_class is TextField:
             self.report(path, "schema.format", "warning", format=name)
         lengths = {
@@ -420,13 +426,17 @@ class _Importer:
                 common["pattern"] = pattern
             else:
                 message = self.text("text.pattern_mismatch")
-                rules.append(ValidationRule(type="regex", value=pattern, message=message))
+                rules.append(
+                    ValidationRule(type="regex", value=pattern, message=message)
+                )
         if field_class in (TextField, UrlField):
             common.update(lengths)
         else:
             rules += [
                 ValidationRule(
-                    type=rule, value=value, message=self.text(f"text.{rule}", **{rule[:3]: value})
+                    type=rule,
+                    value=value,
+                    message=self.text(f"text.{rule}", **{rule[:3]: value}),
                 )
                 for rule, value in lengths.items()
                 if value is not None
@@ -546,7 +556,9 @@ class _Importer:
             raise _Unsupported("schema.unsupported", keyword="allOf")
         blocks = list(blocks)
         if "if" in node:
-            blocks.append({key: node[key] for key in ("if", "then", "else") if key in node})
+            blocks.append(
+                {key: node[key] for key in ("if", "then", "else") if key in node}
+            )
         path = prefix.rstrip(".")
         for block in blocks:
             then = block.get("then") or {}
@@ -578,7 +590,9 @@ class _Importer:
 
         for keyword in ("dependentRequired", "dependencies"):
             dependent = node.get(keyword)
-            for name, names in (dependent if isinstance(dependent, dict) else {}).items():
+            for name, names in (
+                dependent if isinstance(dependent, dict) else {}
+            ).items():
                 if not isinstance(names, list) or name not in properties:
                     self.report(path, "schema.ignored", "warning", keyword=keyword)
                     continue
@@ -592,7 +606,10 @@ class _Importer:
                 if name in result:
                     # En cualquiera de los dos casos
                     if len(rules) == 1 and len(result[name]) == 1:
-                        both = [*_alternatives(result[name][0]), *_alternatives(rules[0])]
+                        both = [
+                            *_alternatives(result[name][0]),
+                            *_alternatives(rules[0]),
+                        ]
                         result[name] = [VisibilityRule(any_of=both)]
                     else:
                         repeated.add(name)
@@ -692,7 +709,11 @@ def _rule(name: str, matcher: Any) -> Optional[VisibilityRule]:
         return rule("contains", value["const"])
     if keyword == "anyOf" and isinstance(value, list) and len(value) == 2:
         inner = _rule(name, value[1])
-        if inner and inner.operator == "contains" and value[0] == {"const": inner.value}:
+        if (
+            inner
+            and inner.operator == "contains"
+            and value[0] == {"const": inner.value}
+        ):
             return inner
         return None
     if keyword == "not":
@@ -720,7 +741,9 @@ def _choices(node: Dict[str, Any]) -> List[Any]:
 
 
 def _names(value: Any) -> Set[str]:
-    return {n for n in value if isinstance(n, str)} if isinstance(value, list) else set()
+    return (
+        {n for n in value if isinstance(n, str)} if isinstance(value, list) else set()
+    )
 
 
 def _is_null(schema: Any) -> bool:

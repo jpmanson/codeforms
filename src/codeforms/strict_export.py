@@ -134,7 +134,9 @@ def _control(field: FormFieldBase, is_bs5: bool) -> str:
         if not field.multiple and not has_blank and needs_blank:
             placeholder = field.placeholder or t("export.select_placeholder")
             selected = "" if has_choice else " selected"
-            options.insert(0, f'<option value=""{selected}>{html_text(placeholder)}</option>')
+            options.insert(
+                0, f'<option value=""{selected}>{html_text(placeholder)}</option>'
+            )
         return f"<select {attrs_to_str(attributes)}>{''.join(options)}</select>"
 
     attributes["readonly"] = "readonly" if field.readonly else ""
@@ -197,7 +199,11 @@ def _object_list(field: FormFieldBase, is_bs5: bool) -> str:
                 options=sub.options,
                 multiple=multiple,
             )
-        mark = ' <span class="text-danger" aria-hidden="true">*</span>' if sub.required else ""
+        mark = (
+            ' <span class="text-danger" aria-hidden="true">*</span>'
+            if sub.required
+            else ""
+        )
         if sub.field_type_value == "checkbox":
             control = _choice(
                 "checkbox",
@@ -228,7 +234,7 @@ def _object_list(field: FormFieldBase, is_bs5: bool) -> str:
         ""
         if field.readonly
         else '<button type="button" class="btn btn-sm btn-outline-secondary" data-cf-add>'
-        f'{html_text(t("export.add_row"))}</button>'
+        f"{html_text(t('export.add_row'))}</button>"
     )
     row_css = "row align-items-end mb-2"
     return (

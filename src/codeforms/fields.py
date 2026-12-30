@@ -365,7 +365,9 @@ class ObjectListField(FormFieldBase):
     def validate_object_fields(self) -> "ObjectListField":
         names = [field.name for field in self.fields]
         if len(names) != len(set(names)):
-            raise ValueError(t("form.unique_field_names_in_group", title=self.label or self.name))
+            raise ValueError(
+                t("form.unique_field_names_in_group", title=self.label or self.name)
+            )
         return self
 
 
