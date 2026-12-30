@@ -2,7 +2,7 @@ import json
 import operator
 import re
 import warnings
-from typing import TYPE_CHECKING, Any, Type
+from typing import TYPE_CHECKING, Any, Callable, Mapping, Type
 
 from pydantic import ConfigDict, EmailStr
 
@@ -285,6 +285,26 @@ class Form(BaseModel):
             raise ValueError(f"Unsupported export format: {output_format}")
 
         return export_result
+
+    def view(
+        self,
+        data: Mapping[str, Any],
+        output_format: str = "html",
+        show_empty: bool = True,
+        respect_visibility: bool = True,
+        formatters: Optional[Mapping[str, Callable[[Any], Any]]] = None,
+    ) -> str:
+        """HTML con los datos cargados, sin controles: para comprobantes o aprobaciones.
+
+        ``show_empty=False`` omite los campos sin valor. ``respect_visibility=False``
+        muestra también los que ``visible_when`` oculta. ``formatters`` cambia el texto de
+        algunos campos: ``{"total": fn}`` o, dentro de una lista, ``{"items.precio": fn}``.
+        """
+        from codeforms.view import form_to_view
+
+        return form_to_view(
+            self, data, output_format, show_empty, respect_visibility, formatters
+        )
 
     def to_json(self) -> str:
         return self.export(output_format="json").get("output")

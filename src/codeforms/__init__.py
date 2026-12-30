@@ -49,6 +49,7 @@ from codeforms.registry import (
 )
 from codeforms.schema_import import SchemaIssue, SchemaResult, from_json_schema
 from codeforms.submission import validate_submission
+from codeforms.view import form_to_view
 
 __all__ = [
     # Field types and base
@@ -87,6 +88,7 @@ __all__ = [
     # form-js (Camunda)
     "from_formjs",
     "to_formjs",
+    "form_to_view",
     "FormJsExport",
     "FormJsResult",
     "FormJsIssue",

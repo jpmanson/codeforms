@@ -39,6 +39,11 @@ _MESSAGES_EN: Dict[str, str] = {
     "text.maxlength": "Maximum length is {max}",
     "text.pattern_mismatch": "Value does not match the required pattern",
     "text.invalid_regex": "Invalid regex pattern",
+    # Vista de solo lectura
+    "view.yes": "Yes",
+    "view.no": "No",
+    "view.date": "%Y-%m-%d",
+    "view.file": "Attached file",
     # FileField
     "file.invalid": "Invalid file",
     "file.max_size": "The file must not be larger than {max}",
@@ -169,6 +174,11 @@ _MESSAGES_ES: Dict[str, str] = {
     "text.maxlength": "La longitud máxima es {max}",
     "text.pattern_mismatch": "El valor no coincide con el patrón requerido",
     "text.invalid_regex": "Patrón regex inválido",
+    # Vista de solo lectura
+    "view.yes": "Sí",
+    "view.no": "No",
+    "view.date": "%d/%m/%Y",
+    "view.file": "Archivo adjunto",
     # FileField
     "file.invalid": "Archivo inválido",
     "file.max_size": "El archivo no puede superar los {max}",

@@ -41,7 +41,7 @@ codeforms defines forms as **data**: a Pydantic model that round-trips losslessl
 | 🌍 **i18n out of the box** | English and Spanish included; register any locale at runtime. Validation messages follow the active locale. |
 | 🧩 **Extensible by design** | Register your own field types with `register_field_type()` — no core changes, full serialization support. |
 | 🔗 **Interoperable** | JSON Schema draft-07 export works with [React JSON Schema Form](https://github.com/rjsf-team/react-jsonschema-form), [Angular Formly](https://formly.dev/) and any JSON Schema validator. |
-| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~730 tests in CI. |
+| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~800 tests in CI. |
 
 ### Where it fits
 
@@ -334,6 +334,27 @@ These keep working as before, but emit a `DeprecationWarning`:
 ## Initial Values
 
 `form.set_default_values(data)` fills the form, for example to edit saved data. It also selects options and checks boxes. Fields missing from `data` are left without a default value; options and checkboxes keep their own selection, except in strict forms, where they are cleared.
+
+## Read-only View
+
+`form.view(data)` returns HTML with the submitted data and no controls, for receipts, approvals or printing (also to PDF, from the browser):
+
+```python
+html = form.view(
+    result["data"],
+    output_format="html_bootstrap5",  # or "html", "html_bootstrap4"
+    formatters={"total": lambda value: f"$ {value:,.2f}"},
+)
+```
+
+It keeps the groups and steps of the form, and shows labels instead of stored values: the label of each option, Yes / No, dates in the format of the [locale](#internationalization-i18n), object lists as tables.
+
+- **It does not make up data.** A field without a value is shown as "—", even if it has a `default_value`; only read-only fields show theirs. An option that no longer exists is shown as it was stored. In a strict form, a checkbox missing from the data is "—" and not "No".
+- `HiddenField` and data that does not belong to any field are never shown.
+- `show_empty=False` leaves out the fields without a value.
+- `respect_visibility=False` also shows the fields hidden by `visible_when`.
+- `formatters` receive the value of a field, if it has one, and return text. Use `"items.price"` for a field inside a list. Everything is HTML-escaped.
+- Files are shown by name or URL, never by content.
 
 ## Exporting Forms
 
@@ -981,6 +1002,7 @@ codeforms takes backward compatibility seriously:
 | [`wizard_form.py`](examples/wizard_form.py) | Multi-step forms and per-step validation |
 | [`custom_fields.py`](examples/custom_fields.py) | Registering your own field types |
 | [`pydantic_to_form.py`](examples/pydantic_to_form.py) | A form from a Pydantic model, and back |
+| [`read_only_view.py`](examples/read_only_view.py) | The data of an order, without controls |
 | [`fastapi_app.py`](examples/fastapi_app.py) | A FastAPI app with an HTML form and a JSON endpoint |
 | [`i18n_usage.py`](examples/i18n_usage.py) | Locales and custom translations |
 
@@ -996,6 +1018,7 @@ codeforms takes backward compatibility seriously:
 - [ ] Django bridge (convert to/from a Django `Form`)
 - [x] Import from and export to Camunda / form-js schemas
 - [x] Import **from** JSON Schema
+- [x] Read-only view of the submitted data
 - [ ] PDF export
 
 See the [changelog](CHANGELOG.md) for what changed in each version.
