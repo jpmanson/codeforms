@@ -40,7 +40,7 @@ codeforms defines forms as **data**: a Pydantic model that round-trips losslessl
 | 🔀 **Dynamic logic built in** | Conditional visibility (`visible_when`), dependent options and multi-step wizards — declarative, serializable, and opt-in. |
 | 🌍 **i18n out of the box** | English and Spanish included; register any locale at runtime. Validation messages follow the active locale. |
 | 🧩 **Extensible by design** | Register your own field types with `register_field_type()` — no core changes, full serialization support. |
-| 🔗 **Interoperable** | JSON Schema draft-07 export works with [React JSON Schema Form](https://github.com/rjsf-team/react-jsonschema-form), [Angular Formly](https://formly.dev/) and any JSON Schema validator. |
+| 🔗 **Interoperable** | JSON Schema draft-07 export works with [Angular Formly](https://formly.dev/) and any JSON Schema validator. [React JSON Schema Form](#react-json-schema-form) has its own export. |
 | 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. 800 tests in CI. |
 
 ### Where it fits
@@ -390,7 +390,7 @@ HTML export can also generate a `<script>` block for basic client-side validatio
 
 ### JSON Schema Export
 
-Generate a standard [JSON Schema (draft-07)](http://json-schema.org/draft-07/schema#) from any form. The resulting schema is compatible with tools like [React JSON Schema Form](https://github.com/rjsf-team/react-jsonschema-form), [Angular Formly](https://formly.dev/), and any JSON Schema validator.
+Generate a standard [JSON Schema (draft-07)](http://json-schema.org/draft-07/schema#) from any form. The resulting schema is compatible with tools like [Angular Formly](https://formly.dev/) and any JSON Schema validator. To draw the form with React JSON Schema Form, use [`to_rjsf()`](#react-json-schema-form).
 
 ```python
 import json
@@ -828,6 +828,30 @@ else:
 - **Errors** would change the data or what is shown: custom field types, a condition that FEEL cannot express, a field name with characters other than letters, digits and `_`, or a text that form-js would read as an expression. There is no output.
 - **Warnings** are what form-js does not have: hidden fields, steps (exported as groups), `dependent_options`, date limits, the size and number of files, and the minimum and maximum number of rows or options. `validate_submission()` still checks them on the server.
 
+## React JSON Schema Form
+
+`to_rjsf()` gives the two objects that [react-jsonschema-form](https://github.com/rjsf-team/react-jsonschema-form) needs to draw a form:
+
+```python
+from codeforms import to_rjsf
+
+result = to_rjsf(form)
+payload = {"schema": result.json_schema, "uiSchema": result.ui_schema}
+for issue in result.warnings:
+    print(issue.key, issue.message)
+```
+
+```jsx
+<Form schema={schema} uiSchema={uiSchema} validator={validator} omitExtraData onSubmit={send} />
+```
+
+- **Use `omitExtraData`.** Without it, rjsf also submits the values of fields that are now hidden.
+- **Validate on the server** with `validate_submission()`, on a [strict form](#strict-forms). It accepts the files as rjsf sends them.
+- **Use this schema, not the one of `form_to_json_schema()`.** With that one, rjsf always shows conditional fields, checks a required checkbox by itself and converts times to UTC.
+- **`warnings`** are what rjsf does not show or check: groups, steps and fixed texts, date limits, the type and size of files, the minimum of an optional list, patterns that only Python accepts, conditions that compare dates, and options that depend on a multiple choice.
+
+It was compared with rjsf 5.24 and 6.11. Fields with `dependent_options` need version 6: in version 5, their labels can be missing or wrong.
+
 ## Importing JSON Schema
 
 `from_json_schema()` converts a schema of type `object`, such as the one of a Pydantic model, into a strict `Form`:
@@ -1005,6 +1029,7 @@ These can change in a minor version:
 | [`custom_fields.py`](examples/custom_fields.py) | Registering your own field types |
 | [`pydantic_to_form.py`](examples/pydantic_to_form.py) | A form from a Pydantic model, and back |
 | [`read_only_view.py`](examples/read_only_view.py) | The data of an order, without controls |
+| [`react_jsonschema_form.py`](examples/react_jsonschema_form.py) | The schema and `uiSchema` for React |
 | [`fastapi_app.py`](examples/fastapi_app.py) | A FastAPI app with an HTML form and a JSON endpoint |
 | [`i18n_usage.py`](examples/i18n_usage.py) | Locales and custom translations |
 
@@ -1014,7 +1039,7 @@ These can change in a minor version:
 - [x] Custom field type registry
 - [x] Conditional visibility, dependent options, multi-step wizards
 - [x] JSON Schema (draft-07) export
-- [ ] Frontend-friendly dict export optimized for React/Vue
+- [x] Export to react-jsonschema-form (`uiSchema`)
 - [ ] Richer HTML export: `aria-*` accessibility attributes, Tailwind support
 - [x] FastAPI integration (`FormDependency`)
 - [ ] Django bridge (convert to/from a Django `Form`)
