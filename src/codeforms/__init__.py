@@ -88,7 +88,6 @@ __all__ = [
     # form-js (Camunda)
     "from_formjs",
     "to_formjs",
-    "form_to_view",
     "FormJsExport",
     "FormJsResult",
     "FormJsIssue",
@@ -99,6 +98,7 @@ __all__ = [
     # Export
     "ExportFormat",
     "form_to_json_schema",
+    "form_to_view",
     # i18n
     "t",
     "set_locale",

@@ -1,13 +1,32 @@
 [project]
 name = "codeforms"
-version = "0.10.0"
+version = "1.0.0"
 description = "Python library for creating, validating, and rendering web forms using Pydantic"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Framework :: Pydantic :: 2",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Internet :: WWW/HTTP",
+    "Typing :: Typed",
+]
 dependencies = [
     "pydantic[email]>=2.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/jpmanson/codeforms"
+Changelog = "https://github.com/jpmanson/codeforms/blob/main/CHANGELOG.md"
+Issues = "https://github.com/jpmanson/codeforms/issues"
 
 [project.optional-dependencies]
 fastapi = [

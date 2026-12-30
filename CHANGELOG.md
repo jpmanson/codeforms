@@ -2,6 +2,13 @@
 
 Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
 
+## 1.0.0 — 2026-12-30
+
+The API is stable: see the [compatibility guarantees](README.md#compatibility-guarantees). There are no changes in behavior since 0.10.0.
+
+- The deprecated functions `validate_form_data()`, `validate_form_data_dynamic()` and `Form.validate_data()` stay in 1.x.
+- The tests check a form saved by 0.2.4.
+
 ## 0.10.0 — 2026-12-30
 
 ### Added
