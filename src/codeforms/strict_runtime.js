@@ -161,6 +161,8 @@ function (config) {
           // Más allá de la precisión del navegador, lo controla el servidor
           failed = Math.abs(steps) < 1e9 && Math.abs(steps - Math.round(steps)) > 1e-6;
           break;
+        case "gt": failed = Number(value) <= Number(rule.value); break;
+        case "lt": failed = Number(value) >= Number(rule.value); break;
         case "mindate": failed = value < rule.value; break;
         case "maxdate": failed = value > rule.value; break;
         case "minlength": case "mincount": failed = value.length < Number(rule.value); break;

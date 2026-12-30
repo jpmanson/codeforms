@@ -41,7 +41,7 @@ codeforms defines forms as **data**: a Pydantic model that round-trips losslessl
 | 🌍 **i18n out of the box** | English and Spanish included; register any locale at runtime. Validation messages follow the active locale. |
 | 🧩 **Extensible by design** | Register your own field types with `register_field_type()` — no core changes, full serialization support. |
 | 🔗 **Interoperable** | JSON Schema draft-07 export works with [React JSON Schema Form](https://github.com/rjsf-team/react-jsonschema-form), [Angular Formly](https://formly.dev/) and any JSON Schema validator. |
-| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~500 tests in CI. |
+| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~600 tests in CI. |
 
 ### Where it fits
 
@@ -766,6 +766,36 @@ if result.form is None:
 
 The custom properties `placeholder`, `rows` and `type: url` are applied to the field; the others go to `attributes`. What has no equivalent (tables, HTML, images, dynamic options, other expressions) is reported in `errors`, never silently dropped. The same schema always produces the same form, IDs included.
 
+## Importing JSON Schema
+
+`from_json_schema()` converts a schema of type `object`, such as the one of a Pydantic model, into a strict `Form`:
+
+```python
+from codeforms import from_json_schema
+
+result = from_json_schema(Order.model_json_schema())
+if result.form is None:
+    for issue in result.errors:
+        print(issue.path, issue.message)
+```
+
+| JSON Schema | codeforms |
+|---|---|
+| `string`, with `format` `email`, `uri`, `date`, `date-time` or `time` | `TextField`, `EmailField`, `UrlField`, `DateField`, `DateTimeField`, `TimeField` |
+| `number`, `integer` | `NumberField` |
+| `boolean` | `CheckboxField` |
+| `enum`, `const`, or `oneOf` / `anyOf` of `const` with `title` | `SelectField` |
+| `array` of options, of objects, or of texts and numbers | multiple `SelectField`, `ObjectListField`, `ListField` |
+| `contentEncoding: base64` | `FileField` |
+| `$ref` inside the schema, `allOf`, "this type or `null`" | resolved |
+| `if` / `then` with `required`, `dependentRequired` | `visible_when` |
+
+- **Errors** are data that a form cannot hold: objects inside objects, lists inside lists, several types for one property, recursive schemas. There is no form.
+- **Warnings** are rules that the form does not check, such as an unknown `format`. Validate the result with your model or schema if they matter.
+- A field that is only required under a condition is **shown only in that case**, with a warning.
+- A required `boolean` accepts `false`, as in JSON Schema. The checkbox must be checked only with `const: true`.
+- A form cannot send an empty required value, so a required text or list must have content even if the schema accepts it empty.
+
 ## Multi-Step Wizard Forms
 
 Use `FormStep` to split a form into multiple steps. Each step contains its own fields and can be validated independently.
@@ -906,6 +936,7 @@ codeforms takes backward compatibility seriously:
 | [`dependent_options.py`](examples/dependent_options.py) | Option sets driven by another field |
 | [`wizard_form.py`](examples/wizard_form.py) | Multi-step forms and per-step validation |
 | [`custom_fields.py`](examples/custom_fields.py) | Registering your own field types |
+| [`pydantic_to_form.py`](examples/pydantic_to_form.py) | A form from a Pydantic model, and back |
 | [`fastapi_app.py`](examples/fastapi_app.py) | A FastAPI app with an HTML form and a JSON endpoint |
 | [`i18n_usage.py`](examples/i18n_usage.py) | Locales and custom translations |
 
@@ -920,7 +951,7 @@ codeforms takes backward compatibility seriously:
 - [x] FastAPI integration (`FormDependency`)
 - [ ] Django bridge (convert to/from a Django `Form`)
 - [x] Import from Camunda / form-js schemas
-- [ ] Import **from** JSON Schema
+- [x] Import **from** JSON Schema
 - [ ] PDF export
 
 See the [changelog](CHANGELOG.md) for what changed in each version.
