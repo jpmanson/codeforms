@@ -1,6 +1,6 @@
 [project]
 name = "codeforms"
-version = "0.9.1"
+version = "0.10.0"
 description = "Python library for creating, validating, and rendering web forms using Pydantic"
 readme = "README.md"
 requires-python = ">=3.9"

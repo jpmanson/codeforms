@@ -2,6 +2,12 @@
 
 Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
 
+## 0.10.0 — 2026-12-30
+
+### Added
+
+- `form.view(data)` renders the submitted data as read-only HTML, for receipts and approvals.
+
 ## 0.9.1 — 2026-12-29
 
 ### Added
