@@ -41,7 +41,7 @@ codeforms defines forms as **data**: a Pydantic model that round-trips losslessl
 | 🌍 **i18n out of the box** | English and Spanish included; register any locale at runtime. Validation messages follow the active locale. |
 | 🧩 **Extensible by design** | Register your own field types with `register_field_type()` — no core changes, full serialization support. |
 | 🔗 **Interoperable** | JSON Schema draft-07 export works with [React JSON Schema Form](https://github.com/rjsf-team/react-jsonschema-form), [Angular Formly](https://formly.dev/) and any JSON Schema validator. |
-| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~600 tests in CI. |
+| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~640 tests in CI. |
 
 ### Where it fits
 
@@ -766,6 +766,26 @@ if result.form is None:
 
 The custom properties `placeholder`, `rows` and `type: url` are applied to the field; the others go to `attributes`. What has no equivalent (tables, HTML, images, dynamic options, other expressions) is reported in `errors`, never silently dropped. The same schema always produces the same form, IDs included.
 
+### Exporting to form-js
+
+`to_formjs()` does the opposite, so a form can be opened in Camunda Modeler:
+
+```python
+import json
+from codeforms import to_formjs
+
+result = to_formjs(form)
+if result.output is None:
+    for issue in result.errors:
+        print(issue.key, issue.message)
+else:
+    with open("order.form", "w", encoding="utf-8") as file:
+        json.dump(result.output, file, ensure_ascii=False, indent=2)
+```
+
+- **Errors** would change the data or what is shown: custom field types, a condition that FEEL cannot express, a field name with characters other than letters, digits and `_`, or a text that form-js would read as an expression. There is no output.
+- **Warnings** are what form-js does not have: hidden fields, steps (exported as groups), `dependent_options`, date limits, and the minimum and maximum number of rows or options. `validate_submission()` still checks them on the server.
+
 ## Importing JSON Schema
 
 `from_json_schema()` converts a schema of type `object`, such as the one of a Pydantic model, into a strict `Form`:
@@ -950,7 +970,7 @@ codeforms takes backward compatibility seriously:
 - [ ] Richer HTML export: `aria-*` accessibility attributes, Tailwind support
 - [x] FastAPI integration (`FormDependency`)
 - [ ] Django bridge (convert to/from a Django `Form`)
-- [x] Import from Camunda / form-js schemas
+- [x] Import from and export to Camunda / form-js schemas
 - [x] Import **from** JSON Schema
 - [ ] PDF export
 

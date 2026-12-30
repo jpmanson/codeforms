@@ -212,13 +212,18 @@ class _Importer:
 
     # --- Condiciones ---
 
-    def _visibility(self, component: dict) -> List[VisibilityRule]:
+    def _visibility(
+        self, component: dict, in_list: bool = False
+    ) -> List[VisibilityRule]:
         expression = (component.get("conditional") or {}).get("hide")
         if not expression:
             return []
         try:
-            return visible_unless(str(expression))
+            return visible_unless(str(expression), in_list)
         except FeelError as error:
+            if error.key == "feel.outside":
+                self.report(component, "formjs.condition_in_list", key=error.token)
+                return []
             detail = self.text(error.key, token=error.token)
             self.report(component, "formjs.condition_invalid", error=detail)
             return []
@@ -235,6 +240,8 @@ class _Importer:
                     self.report(where, "formjs.condition_readonly", key=name)
             for rule in field.visible_when or []:
                 _match_option_types(rule, by_name)
+            if isinstance(field, ObjectListField):
+                self._check_conditions(field.fields)
 
     # --- Campos ---
 
@@ -368,6 +375,7 @@ class _Importer:
 
     def _datetime(self, component, common, validate, properties):
         subtype = component.get("subtype") or "date"
+        common["default_value"] = component.get("defaultValue") or None
         if subtype == "datetime":
             return DateTimeField(**common)
         return TimeField(**common) if subtype == "time" else DateField(**common)
@@ -418,19 +426,22 @@ class _Importer:
         if not _is_component_list(children):
             raise ValueError(self.text("formjs.not_a_form"))
         fields = []
-        self._list_fields(children, f"{common['name']}.", fields)
+        self._list_fields(children, f"{common['name']}.", fields, [])
         if component.get("allowAddRemove") is False:
             self.report(component, "formjs.unsupported_property", property="allowAddRemove")
         rows = _as_int(component.get("defaultRepetitions")) or 0
         return ObjectListField(**common, fields=fields, default_value=[{}] * rows or None)
 
     def _list_fields(
-        self, components: List[dict], prefix: str, fields: List[FormFieldBase]
+        self,
+        components: List[dict],
+        prefix: str,
+        fields: List[FormFieldBase],
+        inherited: List[VisibilityRule],
     ) -> None:
         """Los grupos no existen dentro de una fila: quedan su título y sus campos."""
         for child in components:
-            if (child.get("conditional") or {}).get("hide"):
-                self.report(child, "formjs.condition_in_list")
+            rules = inherited + self._visibility(child, in_list=True)
             if child.get("type") in ("dynamiclist", "filepicker"):
                 self.report(child, "formjs.unsupported_component", type=child["type"])
             elif child.get("type") == "group":
@@ -439,10 +450,10 @@ class _Importer:
                     self.report(child, "formjs.not_a_form")
                     continue
                 if child.get("label"):
-                    fields.append(self._note(child, f"### {child['label']}", []))
-                self._list_fields(child["components"], prefix, fields)
+                    fields.append(self._note(child, f"### {child['label']}", rules))
+                self._list_fields(child["components"], prefix, fields, rules)
             else:
-                field = self._field(child, [], prefix)
+                field = self._field(child, rules, prefix)
                 if field is not None:
                     fields.append(field)
 
