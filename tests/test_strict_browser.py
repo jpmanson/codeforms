@@ -177,6 +177,10 @@ def build_form():
 
 @pytest.fixture(scope="module")
 def browser(tmp_path_factory):
+    return run_in_browser(build_form(), SCRIPT, tmp_path_factory.mktemp("browser"))
+
+
+def run_in_browser(form, script, folder):
     names = ("google-chrome", "chromium", "chromium-browser", "chrome")
     chrome = next(filter(None, map(shutil.which, names)), None)
     if chrome is None and Path(MAC).exists():
@@ -186,12 +190,11 @@ def browser(tmp_path_factory):
             pytest.fail("Chrome is required in CI")
         pytest.skip("Chrome is not installed")
 
-    folder = tmp_path_factory.mktemp("browser")
-    exported = build_form().export("html", id="f")
+    exported = form.export("html", id="f", submit=True)
     page = folder / "page.html"
     page.write_text(
         f"<!DOCTYPE html><meta charset=utf-8><body>{exported['output']}"
-        f"{exported['javascript_validation_code']}<script>{SCRIPT}</script>",
+        f"{exported['javascript_validation_code']}<script>{script}</script>",
         encoding="utf-8",
     )
     command = [

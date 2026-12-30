@@ -210,14 +210,34 @@ function (config) {
       return Array.from(form.elements).filter(function (el) { return el.name === field.name; });
     }
 
-    function showError(wrapper, message) {
+    // Un solo aviso para lectores de pantalla: con uno por campo se leerían todos juntos
+    var announcer = document.createElement("div");
+    announcer.setAttribute("role", "alert");
+    announcer.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;" +
+      "clip-path:inset(50%);white-space:nowrap";
+    form.appendChild(announcer);
+
+    // ``target`` es el control con el error; sin él, son todos los del campo
+    function showError(wrapper, message, target) {
       var box = wrapper && wrapper.querySelector(".cf-error");
       if (!box) return;
       box.textContent = message || "";
       box.hidden = !message;
-      wrapper.querySelectorAll("input, select, textarea").forEach(function (el) {
-        if (message) el.setAttribute("aria-invalid", "true");
-        else el.removeAttribute("aria-invalid");
+      var list = wrapper.querySelector("[data-cf-list]");
+      wrapper.querySelectorAll("[aria-invalid]").forEach(function (el) {
+        el.removeAttribute("aria-invalid");
+        if (list) el.removeAttribute("aria-describedby");
+      });
+      if (!message) return;
+      if (list) {
+        if (!target) return;
+        target.setAttribute("aria-invalid", "true");
+        target.setAttribute("aria-describedby", box.id);
+        return;
+      }
+      var group = wrapper.querySelector('[role="radiogroup"]');
+      (group ? [group] : wrapper.querySelectorAll("input, select, textarea")).forEach(function (el) {
+        el.setAttribute("aria-invalid", "true");
       });
     }
 
@@ -288,6 +308,16 @@ function (config) {
         }));
       }
 
+      // Los botones y los campos se llaman igual en todas las filas: el número las distingue
+      function nameRows() {
+        Array.from(rows.children).forEach(function (row, index) {
+          var name = config.messages.row.replace("{number}", index + 1);
+          var remove = row.querySelector("[data-cf-remove]");
+          row.setAttribute("aria-label", name);
+          if (remove) remove.setAttribute("aria-label", remove.textContent + ": " + name);
+        });
+      }
+
       function addRow(data) {
         var row = template.content.firstElementChild.cloneNode(true);
         var suffix = "_" + counter++;
@@ -312,55 +342,104 @@ function (config) {
       }
 
       list.cfErrors = function () {
-        var message = null;
+        var found = null;
         Array.from(rows.children).forEach(function (row, index) {
           var values = refreshRow(row);
           field.fields.forEach(function (sub) {
             if (sub.readonly || !(sub.name in values)) return;
             var error = check(sub, values[sub.name], values);
-            if (error && !message) message = (index + 1) + ": " + error;
+            if (error && !found) {
+              found = {message: (index + 1) + ": " + error, target: controls(row, sub)[0]};
+            }
           });
         });
-        return message;
+        return found;
       };
 
       var initial;
       try { initial = JSON.parse(store.value || "[]"); } catch (e) { initial = []; }
       if (Array.isArray(initial)) initial.forEach(addRow);
+      nameRows();
       save();
 
       list.addEventListener("click", function (event) {
         var remove = event.target.closest("[data-cf-remove]");
-        if (remove) remove.closest("[data-cf-row]").remove();
-        else if (event.target.closest("[data-cf-add]")) addRow(null);
-        else return;
+        var add = event.target.closest("[data-cf-add]");
+        if (!remove && !add) return;
+        var target;
+        if (remove) {
+          var row = remove.closest("[data-cf-row]");
+          var near = row.nextElementSibling || row.previousElementSibling;
+          target = (near || list).querySelector(near ? "[data-cf-remove]" : "[data-cf-add]");
+          row.remove();
+        } else {
+          addRow(null);
+        }
+        nameRows();
         save();
-        refresh();
+        recheck();
+        // Sin esto, al quitar la fila con el botón se pierde el foco
+        if (add) target = firstControl(rows.lastElementChild);
+        if (target) target.focus();
       });
       rows.addEventListener("input", save);
       rows.addEventListener("change", save);
     }
 
+    function firstControl(container) {
+      var controls = container.querySelectorAll("input:not([type=hidden]), select, textarea, button");
+      return Array.from(controls).filter(function (el) {
+        return !el.disabled && el.getClientRects().length > 0;
+      })[0];
+    }
+
+    // {message, target} o null
+    function errorOf(field, values) {
+      if (field.readonly) return null;
+      var message = check(field, values[field.name], values);
+      if (!message && field.type === "object-list") {
+        return wrappers[field.name].querySelector("[data-cf-list]").cfErrors();
+      }
+      if (!message && field.type === "file") {
+        var input = elementsOf(field)[0];
+        message = input ? checkFiles(field.files, Array.from(input.files)) : null;
+      }
+      return message ? {message: message} : null;
+    }
+
+    // Al corregir un campo, su error se actualiza sin esperar al próximo envío
+    function recheck() {
+      var values = refresh();
+      config.fields.forEach(function (field) {
+        var wrapper = wrappers[field.name];
+        var box = wrapper && wrapper.querySelector(".cf-error");
+        if (!box || box.hidden || !(field.name in values)) return;
+        var error = errorOf(field, values);
+        showError(wrapper, error && error.message, error && error.target);
+      });
+    }
+
     function validate() {
       var values = refresh();
       var firstInvalid = null;
+      var count = 0;
       config.fields.forEach(function (field) {
         var wrapper = wrappers[field.name];
         if (!(field.name in values) || !wrapper || field.type === "content") return;
-        var error = field.readonly ? null : check(field, values[field.name], values);
-        if (!error && !field.readonly && field.type === "object-list") {
-          error = wrapper.querySelector("[data-cf-list]").cfErrors();
-        }
-        if (!error && !field.readonly && field.type === "file") {
-          var input = elementsOf(field)[0];
-          error = input ? checkFiles(field.files, Array.from(input.files)) : null;
-        }
-        showError(wrapper, error);
-        if (error && !firstInvalid) firstInvalid = wrapper;
+        var error = errorOf(field, values);
+        showError(wrapper, error && error.message, error && error.target);
+        if (!error) return;
+        count++;
+        if (!firstInvalid) firstInvalid = error.target || firstControl(wrapper);
+        if (!firstInvalid) firstInvalid = wrapper;
       });
+      // Vacío primero: el mismo texto dos veces no se vuelve a leer
+      announcer.textContent = "";
       if (firstInvalid) {
-        var target = firstInvalid.querySelector("input:not([type=hidden]), select, textarea, button");
-        if (target) target.focus();
+        setTimeout(function () {
+          announcer.textContent = config.messages.summary.replace("{count}", count);
+        }, 50);
+        firstInvalid.focus();
       }
       return !firstInvalid;
     }
@@ -369,7 +448,7 @@ function (config) {
       if (field.type === "object-list" && wrappers[field.name]) setUpList(field);
     });
     form.addEventListener("input", refresh);
-    form.addEventListener("change", refresh);
+    form.addEventListener("change", recheck);
     form.addEventListener("submit", function (event) {
       if (!validate()) {
         event.preventDefault();
