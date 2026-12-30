@@ -2,6 +2,12 @@
 
 Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
 
+## 1.2.1 — 2026-12-30
+
+### Fixed
+
+- In a common form, a required `CheckboxGroupField` could only be submitted with every option checked. Now one is enough: the generated JavaScript and the server check it.
+
 ## 1.2.0 — 2026-12-30
 
 ### Added
