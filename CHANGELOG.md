@@ -2,6 +2,17 @@
 
 Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
 
+## 0.8.0 — 2026-12-29
+
+### Added
+
+- `to_formjs()` exports a form as a Camunda / form-js schema, the inverse of `from_formjs()`.
+- `from_formjs()` imports conditions inside a list that use fields of the same row (`this.field`), `count(field) = 0`, and the default value of dates.
+
+### Changed
+
+- `from_formjs()` removes redundant rules from the imported conditions.
+
 ## 0.7.0 — 2026-12-29
 
 ### Added

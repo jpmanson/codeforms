@@ -2,11 +2,16 @@
 
 Cubre lo que se usa para mostrar u ocultar campos: comparaciones con valores fijos,
 ``and``, ``or``, ``not(...)``, ``campo in ("a", "b")`` y ``list contains(campo, "a")``.
+Dentro de una lista, ``this.campo`` es el campo de la misma fila.
+
+``visible_unless`` lee una expresión y ``hidden_unless`` la escribe.
 """
 
 import json
 import re
-from typing import Any, List, Tuple
+from datetime import date, time
+from decimal import Decimal
+from typing import Any, Dict, List, Optional, Tuple
 
 from codeforms.fields import VisibilityRule
 
@@ -15,10 +20,12 @@ Clauses = List[List[VisibilityRule]]
 
 _TOKENS = re.compile(
     r'\s*(?:(?P<number>-?\d+(?:\.\d+)?)|(?P<string>"(?:[^"\\]|\\.)*")'
-    r"|(?P<contains>list\s+contains\b)|(?P<name>[A-Za-z_]\w*)|(?P<op><=|>=|!=|[=<>(),]))"
+    r"|(?P<contains>list\s+contains\b)|(?P<name>(?:this\.)?[A-Za-z_]\w*)|(?P<op><=|>=|!=|[=<>(),]))"
 )
 _FLIPPED = {"<": ">", ">": "<", "<=": ">=", ">=": "<=", "=": "=", "!=": "!="}
 _OPERATORS = {"=": "equals", "!=": "not_equals", ">": "gt", ">=": "gte", "<": "lt", "<=": "lte"}
+_SYMBOLS = {name: symbol for symbol, name in _OPERATORS.items()}
+_NEED_VALUE = {"equals", "gt", "gte", "lt", "lte", "in", "contains"}
 _OPPOSITE = {"=": "!=", "!=": "=", ">": "<=", "<=": ">", "<": ">=", ">=": "<"}
 _WORDS = {"true": True, "false": False, "null": None}
 # Límites para que una expresión ajena no agote la memoria ni la pila
@@ -37,13 +44,156 @@ class FeelError(ValueError):
         self.token = token
 
 
-def visible_unless(expression: str) -> List[VisibilityRule]:
-    """Reglas que se cumplen cuando ``expression`` no es verdadera."""
-    tree = _Parser(expression).parse()
+def visible_unless(expression: str, in_list: bool = False) -> List[VisibilityRule]:
+    """Reglas que se cumplen cuando ``expression`` no es verdadera. Dentro de una lista
+    solo puede usar campos de la fila."""
+    tree = _Parser(expression, in_list).parse()
     return [
         clause[0] if len(clause) == 1 else VisibilityRule(any_of=clause)
-        for clause in _clauses(tree, True, negated=True)
+        for clause in _simplify(_clauses(tree, True, negated=True))
     ]
+
+
+def _simplify(clauses: Clauses) -> Clauses:
+    """Quita lo que ya dicen otras cláusulas: "no está vacío y (es mayor a 5 o está vacío)"
+    es "es mayor a 5"."""
+    filled = {
+        clause[0].field
+        for clause in clauses
+        if len(clause) == 1 and clause[0].operator == "is_not_empty"
+    }
+    result: Clauses = []
+    for clause in clauses:
+        rules: List[VisibilityRule] = []
+        for rule in clause:
+            is_false = rule.operator == "is_empty" and rule.field in filled
+            if rule not in rules and not (is_false and len(clause) > 1):
+                rules.append(rule)
+        rules = rules or clause[:1]  # no se puede cumplir: el campo no se muestra
+        if rules not in result:
+            result.append(rules)
+    # De a una: dos cláusulas equivalentes se implican entre sí y tiene que quedar una
+    kept: Clauses = []
+    for clause in result:
+        if not any(_implies(other, clause) for other in kept):
+            kept = [other for other in kept if not _implies(clause, other)] + [clause]
+    return kept
+
+
+def _implies(clause: List[VisibilityRule], other: List[VisibilityRule]) -> bool:
+    """Si cada regla de ``clause`` está en ``other`` o tiene allí un "no está vacío"."""
+    filled = {rule.field for rule in other if rule.operator == "is_not_empty"}
+    return all(
+        rule in other or (rule.field in filled and _needs_value(rule))
+        for rule in clause
+    )
+
+
+def _needs_value(rule: VisibilityRule) -> bool:
+    values = rule.value if isinstance(rule.value, list) else [rule.value]
+    # Una casilla sin marcar vale False: comparar con eso no indica que haya un valor
+    return rule.operator in _NEED_VALUE and not any(
+        value is None or value == "" or isinstance(value, bool) for value in values
+    )
+
+
+def hidden_unless(
+    rules: List[VisibilityRule], kinds: Dict[str, type], prefix: str = ""
+) -> Optional[str]:
+    """Expresión que es verdadera cuando no se cumplen ``rules``; vacía si se cumplen
+    siempre y None si no se puede escribir. ``kinds`` es el tipo del valor de cada campo:
+    str, float, bool o list.
+
+    Nunca da null, como pasa al comparar tipos distintos o un campo vacío: según su
+    versión, form-js lo toma como verdadero o como falso.
+    """
+    parts = [_negation(rule, kinds, prefix) for rule in rules]
+    if None in parts:
+        return None
+    return _join("or", [part for part in parts if part])
+
+
+def _join(operator: str, parts: List[str]) -> str:
+    # Sin paréntesis, form-js lee "a in (0) or b" como "a in ((0) or b)"
+    if len(parts) == 1:
+        return parts[0]
+    return f" {operator} ".join(
+        f"({part})" if re.search(" (or|and|in) ", part) else part for part in parts
+    )
+
+
+def _negation(
+    rule: VisibilityRule, kinds: Dict[str, type], prefix: str
+) -> Optional[str]:
+    if rule.any_of:
+        parts = [_negation(item, kinds, prefix) for item in rule.any_of]
+        if None in parts:
+            return None
+        return _join("and", parts) if all(parts) else ""
+
+    name, operator, value = prefix + rule.field, rule.operator, rule.value
+    kind = kinds[rule.field]
+    is_multiple = kind is list
+    is_blank, is_filled = f"{name} = null", f"{name} != null"
+    if kind is str:
+        is_blank, is_filled = f'{is_blank} or {name} = ""', f'{is_filled} and {name} != ""'
+    elif is_multiple:
+        is_blank += f" or count({name}) = 0"
+        is_filled += f" and count({name}) != 0"
+
+    if operator in ("in", "not_in"):
+        values = value or []
+        fixed = [_write(item, kind) for item in values if item not in (None, "")]
+        if None in fixed or is_multiple:
+            return None
+        listed = f"{name} in ({', '.join(fixed)})"
+        has_blank = len(fixed) < len(values)
+        if operator == "not_in":
+            parts = [listed] if fixed else []
+            return _join("or", parts + ([is_blank] if has_blank else []))
+        if not values:
+            return None  # no se muestra nunca
+        parts = [f"{name} = null or not({listed})"] if fixed and not has_blank else []
+        if fixed and has_blank:
+            parts = [f"not({listed})"]
+        return _join("and", parts + ([is_filled] if has_blank else []))
+    if operator == "is_empty" or (operator == "equals" and value in (None, "")):
+        return is_filled
+    if operator == "is_not_empty" or (operator == "not_equals" and value in (None, "")):
+        return is_blank
+    if operator not in (*_SYMBOLS, "contains", "not_contains"):
+        return ""  # un operador desconocido no oculta el campo
+
+    text = _write(value, str if is_multiple else kind)
+    if text is None:
+        return None
+    if is_multiple:
+        if operator == "contains":
+            return f"{name} = null or not(list contains({name}, {text}))"
+        if operator == "not_contains":
+            return f"{name} != null and list contains({name}, {text})"
+        return None
+    # En un campo de un solo valor, contener es ser igual
+    operator = {"contains": "equals", "not_contains": "not_equals"}.get(
+        operator, operator
+    )
+    opposite = f"{name} {_OPPOSITE[_SYMBOLS[operator]]} {text}"
+    if operator in ("equals", "not_equals"):
+        return opposite
+    return f"{name} = null or {opposite}"
+
+
+def _write(value: Any, kind: type) -> Optional[str]:
+    """Un valor fijo como se escribe en FEEL, o None si no es del tipo del campo."""
+    if isinstance(value, bool):
+        return str(value).lower() if kind is bool else None
+    if isinstance(value, (int, float)):
+        return format(Decimal(str(value)), "f") if kind is float else None
+    if isinstance(value, (date, time)):  # datetime es un date
+        value = value.isoformat()
+    if isinstance(value, str) and kind is str:
+        return json.dumps(value, ensure_ascii=False)
+    return None
 
 
 def referenced_fields(rules: List[VisibilityRule]) -> List[str]:
@@ -54,7 +204,8 @@ def referenced_fields(rules: List[VisibilityRule]) -> List[str]:
 
 
 class _Parser:
-    def __init__(self, expression: str):
+    def __init__(self, expression: str, in_list: bool = False):
+        self.in_list = in_list
         text = expression.strip()
         text = text[1:] if text.startswith("=") else text
         self.tokens: List[Tuple[str, str]] = []
@@ -130,6 +281,16 @@ class _Parser:
             value = self._literal(self._next())
             self._next(")")
             return ("contains", name, value)
+        following = self.tokens[self.index + 1 : self.index + 2]
+        if self._peek() == "count" and following and following[0][1] == "(":
+            self._next()
+            self._next("(")
+            name = self._field()
+            self._next(")")
+            operator, size = self._next()[1], self._next()[1]
+            if operator not in ("=", "!=") or size != "0":
+                raise FeelError("feel.unexpected", f"count {operator} {size}")
+            return ("compare", name, operator, "")  # sin nada elegido
         return self._comparison()
 
     def _comparison(self) -> tuple:
@@ -165,7 +326,10 @@ class _Parser:
     def _name(self, token: Tuple[str, str]) -> str:
         if not self._is_name(token):
             raise FeelError("feel.unexpected", token[1])
-        return token[1]
+        own = token[1].startswith("this.")
+        if self.in_list and not own:  # sin "this." es un campo de afuera de la lista
+            raise FeelError("feel.outside", token[1])
+        return token[1][len("this.") :] if own else token[1]
 
     @staticmethod
     def _literal(token: Tuple[str, str]) -> Any:

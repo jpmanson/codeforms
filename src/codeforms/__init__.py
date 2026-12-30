@@ -27,6 +27,7 @@ from codeforms.fields import (
     VisibilityRule,
 )
 from codeforms.formjs import FormJsIssue, FormJsResult, from_formjs
+from codeforms.formjs_export import FormJsExport, to_formjs
 from codeforms.forms import (
     Form,
     FormDataValidator,
@@ -85,6 +86,8 @@ __all__ = [
     "validate_submission",
     # form-js (Camunda)
     "from_formjs",
+    "to_formjs",
+    "FormJsExport",
     "FormJsResult",
     "FormJsIssue",
     # JSON Schema
