@@ -47,6 +47,7 @@ from codeforms.registry import (
     get_registered_field_types,
     register_field_type,
 )
+from codeforms.rjsf_export import RjsfExport, RjsfIssue, to_rjsf
 from codeforms.schema_import import SchemaIssue, SchemaResult, from_json_schema
 from codeforms.submission import validate_submission
 from codeforms.view import form_to_view
@@ -91,6 +92,10 @@ __all__ = [
     "FormJsExport",
     "FormJsResult",
     "FormJsIssue",
+    # react-jsonschema-form
+    "to_rjsf",
+    "RjsfExport",
+    "RjsfIssue",
     # JSON Schema
     "from_json_schema",
     "SchemaResult",

@@ -115,7 +115,9 @@ def _matcher(rule: VisibilityRule) -> Optional[Dict[str, Any]]:
     if operator == "not_equals":
         return {"not": {"const": value}}
     if operator in ("in", "not_in"):
-        found = {"enum": list(value)} if value else {"not": {}}
+        # ``enum`` no admite repetidos; la clave distingue 1 de True, que en Python son iguales
+        unique = {(type(item), str(item)): item for item in value or []}
+        found = {"enum": list(unique.values())} if unique else {"not": {}}
         return found if operator == "in" else {"not": found}
     if operator in _LIMITS:
         if isinstance(value, bool) or not isinstance(value, (int, float)):

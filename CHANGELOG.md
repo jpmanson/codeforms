@@ -2,6 +2,16 @@
 
 Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
 
+## 1.1.0 — 2026-12-30
+
+### Added
+
+- `to_rjsf()` exports a form to [react-jsonschema-form](https://github.com/rjsf-team/react-jsonschema-form): the JSON Schema and the `uiSchema`, with conditional fields and dependent options.
+
+### Fixed
+
+- The JSON Schema was invalid if a condition with `in` or `not_in` had repeated values.
+
 ## 1.0.0 — 2026-12-30
 
 The API is stable: see the [compatibility guarantees](README.md#compatibility-guarantees). There are no changes in behavior since 0.10.0.
