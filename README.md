@@ -763,6 +763,8 @@ FileField(name="cv", label="CV", accept=".pdf,.docx", max_size=5 * 1024 * 1024)
 
 ```bash
 pip install "codeforms[fastapi]"
+# or, with uv
+uv add "codeforms[fastapi]"
 ```
 
 `FormDependency` reads the request, validates it with `validate_submission()` and gives you the data. Errors become a 422 response in the usual FastAPI format, without echoing the submitted values.
@@ -1074,6 +1076,8 @@ See the [changelog](CHANGELOG.md) for what changed in each version.
 ```bash
 # Install in editable mode with dev extras
 pip install -e ".[dev]"
+# or, with uv (then run the commands below with "uv run")
+uv sync --extra dev
 
 # Run the test suite
 pytest -q
