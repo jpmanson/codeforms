@@ -747,7 +747,9 @@ def field_to_html(field: FormFieldBase, **kwargs) -> str:
             if option.value in chosen:
                 checkbox_attrs["checked"] = "checked"
 
-            if field.required:
+            # Con más de una, el navegador obligaría a marcarlas todas: que haya alguna
+            # lo controlan el JavaScript y el servidor
+            if field.required and len(field.options) == 1:
                 checkbox_attrs["required"] = "required"
 
             attrs_str = attrs_to_str(checkbox_attrs)
