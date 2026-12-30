@@ -335,6 +335,7 @@ class _Exporter:
         component["type"] = "filepicker"
         if component.pop("description", None):
             self.lost(field, "help_text")
+        self.lost(field, "max_size", "max_files")
         if field.accept:
             component["accept"] = field.accept
         if field.multiple:

@@ -41,7 +41,7 @@ codeforms defines forms as **data**: a Pydantic model that round-trips losslessl
 | 🌍 **i18n out of the box** | English and Spanish included; register any locale at runtime. Validation messages follow the active locale. |
 | 🧩 **Extensible by design** | Register your own field types with `register_field_type()` — no core changes, full serialization support. |
 | 🔗 **Interoperable** | JSON Schema draft-07 export works with [React JSON Schema Form](https://github.com/rjsf-team/react-jsonschema-form), [Angular Formly](https://formly.dev/) and any JSON Schema validator. |
-| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~640 tests in CI. |
+| 🪶 **Tiny footprint** | One dependency (`pydantic[email]`). Python 3.9+. MIT. Typed. ~700 tests in CI. |
 
 ### Where it fits
 
@@ -180,6 +180,9 @@ All fields inherit from `FormFieldBase` and share these common attributes:
 - **`FileField`** — File upload (`<input type="file">`).
   - `accept`: Accepted file types (e.g. `"image/*,.pdf"`).
   - `multiple`: Allow multiple file uploads.
+  - `max_size`: Maximum size of each file, in bytes.
+  - `max_files`: Maximum number of files (with `multiple=True`).
+  - See [File Uploads](#file-uploads) for what is checked and where.
 - **`HiddenField`** — Hidden field (`<input type="hidden">`).
 - **`UrlField`** — URL input (`<input type="url">`).
   - `minlength`, `maxlength`: Min/max text length.
@@ -695,11 +698,30 @@ result["data"]  # typed values: numbers, booleans, lists
 - visibility: a hidden field is neither required nor returned
 - patterns, lengths, dates, times, URLs, number steps, number of selected options, and `validation_rules`
 - `dependent_options`: only the options that match the other field are valid
+- the size, number and type of [files](#file-uploads)
 - `required` on blank text and unchecked checkboxes; empty optional fields are skipped
 - `ObjectListField` rows, one by one
 - read-only fields are never returned: they display data, and what a client sends for them is not trusted
 
 HTML export of a strict form renders object lists with add/remove buttons, and `javascript_validation_code` shows or hides fields and displays errors next to each one. Call `window.codeformsValidate[formId]()` to validate from your own code. In a multiple-choice field, read **all** the submitted values (`request.form.getlist(name)` in Flask).
+
+## File Uploads
+
+```python
+FileField(name="cv", label="CV", accept=".pdf,.docx", max_size=5 * 1024 * 1024)
+```
+
+| | Common forms | Strict forms |
+|---|---|---|
+| `max_size`, `max_files` | server | server and browser |
+| `accept` | file picker only | server and browser |
+
+`validate_submission()` takes the file objects of FastAPI, Flask and Django, `bytes`, or base64 text (also as a `data:` URL). With a limit set, anything else is an invalid file. The models of `FormDataValidator` apply these limits only in strict forms.
+
+- **The content is not inspected.** The name and type come from the client, so `accept` prevents mistakes, not attacks. To be sure that a file is what it claims, open it with a library for that format, and never use its name as a path.
+- For a type such as `image/*`, a known extension wins over the declared type: `page.html` sent as `image/png` is rejected. Note that `image/*` includes SVG, which can contain scripts.
+- Base64 text without `data:` has no type, so `accept` is not checked for it.
+- **`max_size` does not limit the request**: the file has already been received when it is checked. Set a limit in your server or proxy too, such as `client_max_body_size` in nginx.
 
 ## FastAPI
 
@@ -725,7 +747,7 @@ async def create(data: dict = Depends(signup)):
 - `openapi_extra` documents the body in `/docs`. It is optional.
 - `FormDependency(form, step=0)` validates one step of a wizard.
 - Prefer [strict forms](#strict-forms) for HTML: common forms check less, and may reject optional fields left empty when they have a `default_value`.
-- The size and type of files are not checked, `accept` included.
+- Files are checked after they are received: see [File Uploads](#file-uploads).
 
 To show the form again with its errors, or to choose the form in each request, read the data yourself:
 
@@ -784,7 +806,7 @@ else:
 ```
 
 - **Errors** would change the data or what is shown: custom field types, a condition that FEEL cannot express, a field name with characters other than letters, digits and `_`, or a text that form-js would read as an expression. There is no output.
-- **Warnings** are what form-js does not have: hidden fields, steps (exported as groups), `dependent_options`, date limits, and the minimum and maximum number of rows or options. `validate_submission()` still checks them on the server.
+- **Warnings** are what form-js does not have: hidden fields, steps (exported as groups), `dependent_options`, date limits, the size and number of files, and the minimum and maximum number of rows or options. `validate_submission()` still checks them on the server.
 
 ## Importing JSON Schema
 

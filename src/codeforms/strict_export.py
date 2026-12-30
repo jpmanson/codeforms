@@ -19,6 +19,7 @@ from codeforms.fields import (
     initially_checked,
     input_text,
 )
+from codeforms.files import accept_tokens, format_size
 from codeforms.i18n import t
 from codeforms.submission import format_number, is_empty, is_multiple, step_message
 
@@ -362,6 +363,17 @@ def _field_config(field: FormFieldBase) -> Dict[str, Any]:
         "checks": checks,
         "visibleWhen": [rule.model_dump() for rule in field.visible_when or []],
     }
+    if kind == "file":
+        config["files"] = {
+            "accept": accept_tokens(field.accept),
+            "maxSize": field.max_size,
+            "maxFiles": field.max_files,
+            "messages": {
+                "accept": t("file.accept", accept=field.accept),
+                "maxSize": t("file.max_size", max=format_size(field.max_size or 0)),
+                "maxFiles": t("file.max_files", max=field.max_files),
+            },
+        }
     if field.dependent_options and hasattr(field, "options"):
         config["dependsOn"] = field.dependent_options.depends_on
         config["optionsMap"] = {

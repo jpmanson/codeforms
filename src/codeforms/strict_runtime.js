@@ -176,6 +176,27 @@ function (config) {
     return null;
   }
 
+  // El tipo se controla solo cuando es seguro: el resto lo controla el servidor, porque
+  // cada sistema informa tipos distintos para un mismo archivo
+  function checkFiles(limits, files) {
+    if (limits.maxFiles !== null && files.length > limits.maxFiles) return limits.messages.maxFiles;
+    var isSure = limits.accept.length > 0 && limits.accept.every(function (token) {
+      return token[0] === "." || /^(image|audio|video)\/\*$/.test(token);
+    });
+    var hasTypes = limits.accept.some(function (token) { return token[0] !== "."; });
+    for (var i = 0; i < files.length; i++) {
+      var file = files[i];
+      if (limits.maxSize !== null && file.size > limits.maxSize) return limits.messages.maxSize;
+      if (!isSure || (hasTypes && !file.type)) continue;
+      var isAccepted = limits.accept.some(function (token) {
+        if (token[0] === ".") return file.name.toLowerCase().slice(-token.length) === token;
+        return file.type.toLowerCase().indexOf(token.slice(0, -1)) === 0;
+      });
+      if (!isAccepted) return limits.messages.accept;
+    }
+    return null;
+  }
+
   function attach(form) {
     if (form.getAttribute("data-cf-strict")) return;
     form.setAttribute("data-cf-strict", "attached");
@@ -329,6 +350,10 @@ function (config) {
         var error = field.readonly ? null : check(field, values[field.name], values);
         if (!error && !field.readonly && field.type === "object-list") {
           error = wrapper.querySelector("[data-cf-list]").cfErrors();
+        }
+        if (!error && !field.readonly && field.type === "file") {
+          var input = elementsOf(field)[0];
+          error = input ? checkFiles(field.files, Array.from(input.files)) : null;
         }
         showError(wrapper, error);
         if (error && !firstInvalid) firstInvalid = wrapper;

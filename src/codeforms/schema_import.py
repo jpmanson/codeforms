@@ -78,6 +78,7 @@ _LIMITS = {
     "maximum": "lte",
 }
 _EMPTY = [None, "", []]
+_FILE_KEYWORDS = {"contentEncoding", "format", "contentMediaType", "maxLength"}
 _MALFORMED = (ValidationError, ValueError, TypeError, OverflowError, re.error)
 
 
@@ -396,9 +397,9 @@ class _Importer:
     ) -> FormFieldBase:
         known = {"minLength", "maxLength", "pattern", "format"}
         if node.get("contentEncoding") == "base64" or node.get("format") == "binary":
-            self._ignored(node, path, {"contentEncoding", "format", "contentMediaType"})
+            self._ignored(node, path, _FILE_KEYWORDS)
             common["default_value"] = None
-            return FileField(**common, accept=_as_text(node.get("contentMediaType")))
+            return FileField(**common, **_file_limits(node))
         self._ignored(node, path, known)
 
         name = node.get("format")
@@ -505,10 +506,13 @@ class _Importer:
             return ObjectListField(**common, **limits, fields=fields)
 
         if kind == "string" and items.get("contentEncoding") == "base64":
-            if minimum or maximum is not None:
-                self.report(path, "schema.ignored", "warning", keyword="minItems/maxItems")
+            if minimum and not (minimum == 1 and common["required"]):
+                self.report(path, "schema.ignored", "warning", keyword="minItems")
+            self._ignored(items, inner, _FILE_KEYWORDS)
             common["default_value"] = None
-            return FileField(**common, multiple=True)
+            return FileField(
+                **common, **_file_limits(items), multiple=True, max_files=maximum
+            )
 
         if kind not in ("string", "number", "integer"):
             raise _Unsupported("schema.nested_list")
@@ -749,3 +753,11 @@ def _as_text(value: Any) -> Optional[str]:
 
 def _option(value: Any) -> str:
     return str(value).lower() if isinstance(value, bool) else str(value)
+
+
+def _file_limits(node: Dict[str, Any]) -> Dict[str, Any]:
+    length = _as_int(node.get("maxLength"))
+    is_base64 = node.get("contentEncoding") == "base64"
+    if length is not None and is_base64:
+        length = length // 4 * 3
+    return {"accept": _as_text(node.get("contentMediaType")), "max_size": length}

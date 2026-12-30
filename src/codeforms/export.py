@@ -807,6 +807,14 @@ def _add_strict_rules(prop: Dict[str, Any], field: FormFieldBase) -> None:
     for rule in field.validation_rules:
         if rule.type in keywords:
             prop.setdefault(keywords[rule.type], rule.value)
+    if isinstance(field, FileField):
+        item = prop["items"] if field.multiple else prop
+        if field.max_size is not None:  # cada 3 bytes son 4 letras en base64
+            item["maxLength"] = -(-field.max_size // 3) * 4
+        if field.max_files is not None:
+            prop["maxItems"] = field.max_files
+        if re.fullmatch(r"[\w.+-]+/[\w.+-]+", field.accept or ""):
+            item["contentMediaType"] = field.accept
     # Oculta, la casilla no se controla: ahí puede valer False
     if prop["type"] == "boolean" and field.required and not field.visible_when:
         prop["const"] = True
