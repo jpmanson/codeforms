@@ -16,6 +16,7 @@ from pydantic import BaseModel, ValidationError, create_model, model_validator
 from pydantic_core import PydanticCustomError
 
 from codeforms.fields import FormFieldBase, SelectOption, initial_choices
+from codeforms.files import check_files, is_blank_file
 from codeforms.forms import (
     Form,
     _validate_all_fields,
@@ -224,6 +225,15 @@ def _parse(field: FormFieldBase, raw: Any) -> Any:
         values = raw if isinstance(raw, list) else [raw]
         return [str(value) for value in values if not is_empty(value)]
 
+    if kind == "file":
+        files = raw if isinstance(raw, list) else [raw]
+        files = [item for item in files if not (is_empty(item) or is_blank_file(item))]
+        if field.multiple:
+            return files
+        if len(files) > 1:
+            raise _Invalid(t("file.invalid"))
+        return files[0] if files else None
+
     if is_empty(raw):
         return None
 
@@ -240,9 +250,9 @@ def _parse(field: FormFieldBase, raw: Any) -> Any:
             return int(raw)  # float pierde dígitos a partir de 2**53
         return int(number) if number.is_integer() else number
 
-    if isinstance(raw, (list, dict)) and kind != "file":
+    if isinstance(raw, (list, dict)):
         raise _Invalid(t("field.invalid_value"))
-    return raw if kind in ("file", "hidden") else str(raw)
+    return raw if kind == "hidden" else str(raw)
 
 
 def _check_count(field: FormFieldBase, value: list) -> List[str]:
@@ -308,6 +318,9 @@ def _check(
 
     elif kind == "date":
         errors += _check_date(field, value)
+
+    elif kind == "file":
+        errors += check_files(field, value, with_type=True)
 
     elif kind in ("datetime-local", "time"):
         parser = datetime if kind == "datetime-local" else time

@@ -39,6 +39,14 @@ _MESSAGES_EN: Dict[str, str] = {
     "text.maxlength": "Maximum length is {max}",
     "text.pattern_mismatch": "Value does not match the required pattern",
     "text.invalid_regex": "Invalid regex pattern",
+    # FileField
+    "file.invalid": "Invalid file",
+    "file.max_size": "The file must not be larger than {max}",
+    "file.max_files": "Maximum number of files is {max}",
+    "file.accept": "File type not allowed. Allowed: {accept}",
+    "file.max_size_min_value": "max_size must be at least 1",
+    "file.max_files_min_value": "max_files must be at least 1",
+    "file.max_files_requires_multiple": "max_files can only be used with multiple=True",
     # EmailField
     "email.invalid": "Invalid email",
     # NumberField
@@ -160,6 +168,14 @@ _MESSAGES_ES: Dict[str, str] = {
     "text.maxlength": "La longitud máxima es {max}",
     "text.pattern_mismatch": "El valor no coincide con el patrón requerido",
     "text.invalid_regex": "Patrón regex inválido",
+    # FileField
+    "file.invalid": "Archivo inválido",
+    "file.max_size": "El archivo no puede superar los {max}",
+    "file.max_files": "La cantidad máxima de archivos es {max}",
+    "file.accept": "Tipo de archivo no permitido. Permitidos: {accept}",
+    "file.max_size_min_value": "max_size debe ser al menos 1",
+    "file.max_files_min_value": "max_files debe ser al menos 1",
+    "file.max_files_requires_multiple": "max_files solo puede usarse con multiple=True",
     # EmailField
     "email.invalid": "Email inválido",
     # NumberField

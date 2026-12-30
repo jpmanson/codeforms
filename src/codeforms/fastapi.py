@@ -61,6 +61,10 @@ class FormDependency:
             Form(name=self.form.name, content=fields, strict=self.form.strict)
         )
         del schema["$schema"]  # OpenAPI 3.1 ya usa JSON Schema
+        for field in fields:
+            if field.field_type_value == "file":  # no se envía en base64: el largo es otro
+                sent = schema["properties"][field.name]
+                sent.get("items", sent).pop("maxLength", None)
         has_files = any(field.field_type_value == "file" for field in fields)
         media_types = ["multipart/form-data"]
         if not has_files:

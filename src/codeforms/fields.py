@@ -281,6 +281,25 @@ class FileField(FormFieldBase):
     field_type: FieldType = FieldType.FILE
     accept: Optional[str] = None
     multiple: bool = False
+    max_size: Optional[int] = None  # Tamaño máximo de cada archivo, en bytes
+    max_files: Optional[int] = None  # Máximo de archivos
+
+    @field_validator("max_size")
+    @classmethod
+    def validate_max_size(cls, v: Optional[int]) -> Optional[int]:
+        if v is not None and v < 1:
+            raise ValueError(t("file.max_size_min_value"))
+        return v
+
+    @field_validator("max_files")
+    @classmethod
+    def validate_max_files(cls, v: Optional[int], info: Any) -> Optional[int]:
+        if v is not None:
+            if v < 1:
+                raise ValueError(t("file.max_files_min_value"))
+            if not info.data.get("multiple", False):
+                raise ValueError(t("file.max_files_requires_multiple"))
+        return v
 
 
 class HiddenField(FormFieldBase):

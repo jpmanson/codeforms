@@ -13,6 +13,7 @@ import pytest
 from codeforms import (
     ContentField,
     DependentOptionsConfig,
+    FileField,
     Form,
     NumberField,
     ObjectListField,
@@ -44,7 +45,9 @@ addEventListener("load", function () {
   function shown(el) { return el.offsetParent !== null; }
   function snapshot() {
     var data = {};
-    new FormData(form).forEach(function (value, key) { data[key] = value; });
+    new FormData(form).forEach(function (value, key) {
+      if (typeof value === "string") data[key] = value;
+    });
     return {valid: window.codeformsValidate.f(), data: data,
       errors: Array.from(form.querySelectorAll(".cf-error")).filter(shown)
         .map(function (el) { return el.closest("[data-cf-field]").dataset.cfField; })};
@@ -80,6 +83,24 @@ addEventListener("load", function () {
     out.rowFilled = snapshot();
     set(sub(0, "tipo"), "uno");
     out.rowBack = snapshot();
+
+    var pick = function (name, files) {
+      var transfer = new DataTransfer();
+      files.forEach(function (f) {
+        transfer.items.add(new File(["x".repeat(f[1])], f[0], {type: f[2] || ""}));
+      });
+      by(name).files = transfer.files;
+      return snapshot().errors;
+    };
+    out.files = {
+      good: pick("pdf", [["a.PDF", 10]]), big: pick("pdf", [["a.pdf", 11]]),
+      type: pick("pdf", [["a.exe", 1]]), none: pick("pdf", []),
+      images: pick("fotos", [["a.png", 1, "image/png"], ["b", 1, "image/gif"]]),
+      many: pick("fotos", [["a.png", 1], ["b.png", 1], ["c.png", 1]]),
+      notImage: pick("fotos", [["a.txt", 1, "text/plain"]]), cleared: pick("fotos", []),
+      // Windows informa otro tipo para un .csv: lo decide el servidor
+      csv: pick("csv", [["a.csv", 1, "application/vnd.ms-excel"]])
+    };
   } catch (error) { out.error = String(error.stack); }
   var result = document.createElement("pre");
   result.id = "result";
@@ -127,6 +148,9 @@ def build_form():
                 ],
             ),
             TextareaField(name="nota", label="T", maxlength=5),
+            FileField(name="pdf", label="A", accept=".pdf", max_size=10),
+            FileField(name="fotos", label="F", accept="image/*", multiple=True, max_files=2),
+            FileField(name="csv", label="V", accept="text/csv"),
             ObjectListField(
                 name="l",
                 label="L",
@@ -228,3 +252,17 @@ def test_browser_and_server_agree(browser, moment, errors):
     assert (state["valid"], state["errors"]) == (not errors, errors)
     result = validate_submission(build_form(), state["data"])
     assert sorted({e["field"].split("[")[0] for e in result["errors"]}) == errors
+
+
+def test_files(browser):
+    assert browser["files"] == {
+        "good": [],
+        "big": ["pdf"],
+        "type": ["pdf"],
+        "none": [],
+        "images": [],
+        "many": ["fotos"],
+        "notImage": ["fotos"],
+        "cleared": [],
+        "csv": [],
+    }

@@ -2,6 +2,18 @@
 
 Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
 
+## 0.9.0 — 2026-12-29
+
+### Added
+
+- `FileField` has `max_size` (bytes per file) and `max_files`. `validate_submission()` enforces them in every form; the browser, in strict forms.
+- The JSON Schema of a strict form includes the limits of its files, and `from_json_schema()` imports them.
+
+### Changed
+
+- **Strict forms enforce `accept`**, on the server and in the browser. Until now it was only a hint for the file picker.
+- In strict forms, a `FileField` with `multiple=True` always returns a list, one without it rejects several files, and a file input left empty counts as empty with any framework.
+
 ## 0.8.0 — 2026-12-29
 
 ### Added

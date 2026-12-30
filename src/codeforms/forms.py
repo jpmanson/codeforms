@@ -8,6 +8,7 @@ from pydantic import ConfigDict, EmailStr
 
 from codeforms.fields import *
 from codeforms.fields import FieldGroup, FormStep
+from codeforms.files import check_files
 from codeforms.i18n import t
 
 
@@ -835,6 +836,11 @@ def _validate_field_value(
             if len(field_value) > field.maxlength:
                 return None, [_make_error(field_name, t("text.maxlength", max=field.maxlength))]
         return field_value, []
+
+    # Los límites de archivos. ``accept`` lo controla solo un formulario estricto
+    if field.field_type == FieldType.FILE:
+        messages = check_files(field, field_value, with_type=False)
+        return field_value, [_make_error(field_name, message) for message in messages]
 
     # Default: pasar el valor sin validación adicional
     return field_value, []
