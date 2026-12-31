@@ -2,6 +2,13 @@
 
 Full notes for each version are in the [GitHub releases](https://github.com/jpmanson/codeforms/releases).
 
+## 1.3.0 — 2026-12-31
+
+### Added
+
+- `compare_with` compares a field with another one, for example an end date with a start date. Strict forms check it on the server and in the browser, also between the fields of a row.
+- `from_formjs()` and `to_formjs()` read and write it as the custom properties `compare_with` (`>= start`) and `compare_message`.
+
 ## 1.2.1 — 2026-12-30
 
 ### Fixed

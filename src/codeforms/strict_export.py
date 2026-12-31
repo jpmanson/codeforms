@@ -21,7 +21,13 @@ from codeforms.fields import (
 )
 from codeforms.files import accept_tokens, format_size
 from codeforms.i18n import t
-from codeforms.submission import format_number, is_empty, is_multiple, step_message
+from codeforms.submission import (
+    comparison_message,
+    format_number,
+    is_empty,
+    is_multiple,
+    step_message,
+)
 
 
 def _to_json(value: Any) -> str:
@@ -342,7 +348,7 @@ def strict_runtime(form: Any, element_id: str) -> str:
     """El script que muestra y oculta campos, maneja las listas y valida."""
     config = {
         "id": element_id,
-        "fields": [_field_config(field) for field in form.fields],
+        "fields": _field_configs(form.fields),
         "messages": {
             "email": t("email.invalid"),
             "url": t("url.invalid_scheme"),
@@ -355,6 +361,23 @@ def strict_runtime(form: Any, element_id: str) -> str:
     payload = json.dumps(config, ensure_ascii=False).replace("<", "\\u003c")
     code = Path(__file__).with_name("strict_runtime.js").read_text(encoding="utf-8")
     return f"<script>\n({code.strip()})({payload});\n</script>"
+
+
+def _field_configs(fields: List[FormFieldBase]) -> List[Dict[str, Any]]:
+    by_name = {field.name: field for field in fields}
+    configs = []
+    for field in fields:
+        config = _field_config(field)
+        config["comparisons"] = [
+            {
+                "field": rule.field,
+                "operator": rule.operator,
+                "message": comparison_message(field, rule, by_name[rule.field]),
+            }
+            for rule in field.compare_with or []
+        ]
+        configs.append(config)
+    return configs
 
 
 def _field_config(field: FormFieldBase) -> Dict[str, Any]:
@@ -430,5 +453,5 @@ def _field_config(field: FormFieldBase) -> Dict[str, Any]:
             for key, options in field.dependent_options.options_map.items()
         }
     if kind == "object-list":
-        config["fields"] = [_field_config(sub) for sub in field.fields]
+        config["fields"] = _field_configs(field.fields)
     return config

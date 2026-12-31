@@ -734,12 +734,40 @@ result["data"]  # typed values: numbers, booleans, lists
 - visibility: a hidden field is neither required nor returned
 - patterns, lengths, dates, times, URLs, number steps, number of selected options, and `validation_rules`
 - `dependent_options`: only the options that match the other field are valid
+- `compare_with`: a value [compared with another field](#comparing-fields)
 - the size, number and type of [files](#file-uploads)
 - `required` on blank text and unchecked checkboxes; empty optional fields are skipped
 - `ObjectListField` rows, one by one
 - read-only fields are never returned: they display data, and what a client sends for them is not trusted
 
 HTML export of a strict form renders object lists with add/remove buttons, and `javascript_validation_code` shows or hides fields and displays errors next to each one. Call `window.codeformsValidate[formId]()` to validate from your own code. In a multiple-choice field, read **all** the submitted values (`request.form.getlist(name)` in Flask).
+
+### Comparing Fields
+
+`compare_with` checks a field against another one, on the server and in the browser:
+
+```python
+from codeforms import DateField, FieldComparison, Form
+
+form = Form(
+    name="loan",
+    strict=True,
+    fields=[
+        DateField(name="start", label="From"),
+        DateField(
+            name="end",
+            label="To",
+            compare_with=[FieldComparison(field="start", operator="gte")],
+        ),
+    ],
+)
+```
+
+- The operators are `gt`, `gte`, `lt`, `lte`, `equals` and `not_equals`. The error is shown on the field that has the rule; `message` replaces the default text.
+- Both fields must be of the same type: number, date, date and time, or time. Texts and emails can only be `equals` or `not_equals`, for example to confirm an email. Otherwise, the form cannot be created.
+- If either value is empty or its field is hidden, there is nothing to compare.
+- In an `ObjectListField`, each row is compared with its own fields.
+- Common forms and the exported JSON Schema do not check it.
 
 ## File Uploads
 
@@ -822,7 +850,7 @@ if result.form is None:
 | `text`, `separator` | `ContentField`, also inside a `dynamiclist` |
 | *Hide if* (FEEL) | `visible_when`: comparisons with fixed values, `and`, `or`, `not()`, `in`, `list contains()`, `count() = 0`, `date()`, `time()` |
 
-The custom properties `placeholder`, `rows` and `type: url` are applied to the field; the others go to `attributes`. What has no equivalent (tables, HTML, images, dynamic options, other expressions) is reported in `errors`, never silently dropped. The same schema always produces the same form, IDs included.
+The custom properties `placeholder`, `rows` and `type: url` are applied to the field, and `compare_with` [compares it with another one](#comparing-fields): `>= start`, or several separated by commas, with `>`, `>=`, `<`, `<=`, `=` or `!=`, and an optional `compare_message`. The others go to `attributes`. What has no equivalent (tables, HTML, images, dynamic options, other expressions) is reported in `errors`, never silently dropped. The same schema always produces the same form, IDs included.
 
 **Conditions that depend on the version of form-js** are imported with the warning `formjs.condition_null`. For example, with `=n < 5` and `n` empty, FEEL gives `null`: form-js 1.8 shows the field, and 1.15 and 2.3 hide it. codeforms shows it. To get the same result everywhere, write what should happen when it is empty (`=n = null or n < 5`, or `=n != null and n < 5`) and compare dates with `date(d) < date("2026-01-31")`.
 

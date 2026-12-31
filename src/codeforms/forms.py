@@ -111,6 +111,7 @@ class Form(BaseModel):
         names = [field.name for field in self.fields]
         if len(names) != len(set(names)):
             raise ValueError(t("form.unique_field_names"))
+        check_comparisons(self.fields)
         return self
 
     def validate_data(self, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -735,7 +736,7 @@ def evaluate_visibility(field: FormFieldBase, data: Dict[str, Any]) -> bool:
     return all(_rule_holds(rule, data) for rule in field.visible_when or [])
 
 
-_ORDERING = {
+ORDERING = {
     "gt": operator.gt,
     "gte": operator.ge,
     "lt": operator.lt,
@@ -756,9 +757,9 @@ def _rule_holds(rule: VisibilityRule, data: Dict[str, Any]) -> bool:
         return value in (rule.value or [])
     if rule.operator == "not_in":
         return value not in (rule.value or [])
-    if rule.operator in _ORDERING:
+    if rule.operator in ORDERING:
         try:
-            return value is not None and _ORDERING[rule.operator](value, rule.value)
+            return value is not None and ORDERING[rule.operator](value, rule.value)
         except TypeError:  # comparar tipos distintos no cumple la regla
             return False
     if rule.operator in ("contains", "not_contains"):

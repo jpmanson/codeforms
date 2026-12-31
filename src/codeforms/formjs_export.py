@@ -42,7 +42,13 @@ from codeforms.fields import (
     initially_checked,
     input_text,
 )
-from codeforms.formjs import _KEY, PHONE_PATTERN, FormJsIssue, value_kind
+from codeforms.formjs import (
+    _KEY,
+    COMPARISONS,
+    PHONE_PATTERN,
+    FormJsIssue,
+    value_kind,
+)
 from codeforms.forms import Form
 from codeforms.i18n import get_messages
 from codeforms.submission import is_empty, is_multiple, off_step
@@ -207,6 +213,18 @@ class _Exporter:
         properties: Dict[str, Any] = dict(field.attributes)
         if field.placeholder:
             properties["placeholder"] = field.placeholder
+        if field.compare_with:
+            symbols = {operator: symbol for symbol, operator in COMPARISONS.items()}
+            properties["compare_with"] = ", ".join(
+                f"{symbols[rule.operator]} {rule.field}" for rule in field.compare_with
+            )
+            messages = {rule.message for rule in field.compare_with}
+            if len(messages) > 1:  # la propiedad es una sola para todas
+                self.report(
+                    field.name, "formjs.not_checked", "warning", property="message"
+                )
+            elif messages != {None}:
+                properties["compare_message"] = messages.pop()
         if properties:
             component["properties"] = properties
         self.lost(field, "dependent_options")

@@ -32,6 +32,7 @@ from codeforms.fields import (
     DateField,
     DateTimeField,
     EmailField,
+    FieldComparison,
     FieldGroup,
     FileField,
     FormFieldBase,
@@ -46,6 +47,7 @@ from codeforms.fields import (
     UrlField,
     ValidationRule,
     VisibilityRule,
+    comparison_problem,
 )
 from codeforms.forms import Form
 from codeforms.i18n import get_messages
@@ -53,9 +55,25 @@ from codeforms.submission import is_multiple
 
 PHONE_PATTERN = r"^\+[0-9]{7,15}$"
 _KEY = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+# Cómo se escribe cada operador en la propiedad ``compare_with``
+COMPARISONS = {
+    ">": "gt",
+    ">=": "gte",
+    "<": "lt",
+    "<=": "lte",
+    "=": "equals",
+    "!=": "not_equals",
+}
+_COMPARISON = re.compile(rf"(>=|<=|!=|>|<|=)\s*({_KEY.pattern})")
 _MAX_DEPTH = 50  # componentes dentro de componentes
 # Propiedades personalizadas que completan lo que form-js no tiene; el resto va a attributes
-_OWN_PROPERTIES = {"placeholder", "rows", "type"}
+_OWN_PROPERTIES = {
+    "placeholder",
+    "rows",
+    "type",
+    "compare_with",
+    "compare_message",
+}
 # Cambian el resultado y no tienen equivalente
 _UNSUPPORTED = ("valuesKey", "valuesExpression", "path")
 _IGNORED = ("disallowPassedDates",)
@@ -131,6 +149,7 @@ class _Importer:
             fields += item.fields if isinstance(item, FieldGroup) else [item]
         self._check_keys(fields)
         self._check_conditions(fields)
+        self._check_comparisons(fields)
         self._check_null(fields)
         if any(issue.severity == "error" for issue in self.issues):
             return self._result(None)
@@ -266,6 +285,40 @@ class _Importer:
             if isinstance(field, ObjectListField):
                 self._check_conditions(field.fields)
 
+    def _comparisons(
+        self, component: dict, properties: dict
+    ) -> Optional[List[FieldComparison]]:
+        """La propiedad ``compare_with``, como ``>= desde`` o ``> a, <= b``."""
+        text = _as_text(properties.get("compare_with"))
+        if text is None:
+            return None
+        rules = []
+        for part in text.split(","):
+            match = _COMPARISON.fullmatch(part.strip())
+            if not match:
+                self.report(component, "formjs.comparison_invalid", value=part.strip())
+                return None
+            rules.append(
+                FieldComparison(
+                    operator=COMPARISONS[match.group(1)],
+                    field=match.group(2),
+                    message=_as_text(properties.get("compare_message")),
+                )
+            )
+        return rules
+
+    def _check_comparisons(self, fields: List[FormFieldBase]) -> None:
+        for field in fields:
+            for rule in field.compare_with or []:
+                problem = comparison_problem(field, rule, fields)
+                if problem:
+                    detail = self.text(problem, name=field.name, other=rule.field)
+                    self.report(
+                        {"key": field.name}, "formjs.invalid_value", error=detail
+                    )
+                    field.compare_with = None  # el formulario no se podría crear
+                    break
+
     def _check_null(
         self, fields: List[FormFieldBase], start: int = 0, in_list: bool = False
     ) -> None:
@@ -377,6 +430,7 @@ class _Importer:
                 k: v for k, v in properties.items() if k not in _OWN_PROPERTIES
             },
             "visible_when": rules or None,
+            "compare_with": self._comparisons(component, properties),
         }
         try:
             return builder(self, component, common, validate, properties)
@@ -501,6 +555,7 @@ class _Importer:
         start = len(self.hides)
         self._list_fields(children, f"{common['name']}.", fields, [])
         self._check_null(fields, start, in_list=True)
+        self._check_comparisons(fields)
         if component.get("allowAddRemove") is False:
             self.report(
                 component, "formjs.unsupported_property", property="allowAddRemove"

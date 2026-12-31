@@ -61,6 +61,17 @@ class VisibilityRule(BaseModel):
         return self
 
 
+class FieldComparison(BaseModel):
+    """Compara el valor de un campo con el de otro, por ejemplo "hasta" con "desde".
+
+    Si falta alguno de los dos valores no hay nada que comparar.
+    """
+
+    field: str  # nombre del otro campo
+    operator: Literal["gt", "gte", "lt", "lte", "equals", "not_equals"]
+    message: Optional[str] = None  # sin él, uno en el idioma activo
+
+
 class SelectOption(BaseModel):
     value: str
     label: str
@@ -89,6 +100,7 @@ class FormFieldBase(BaseModel):
     attributes: Dict[str, str] = Field(default_factory=dict)
     visible_when: Optional[List[VisibilityRule]] = None
     dependent_options: Optional[DependentOptionsConfig] = None
+    compare_with: Optional[List[FieldComparison]] = None
 
     @field_validator("attributes", mode="before")
     @classmethod
@@ -368,6 +380,7 @@ class ObjectListField(FormFieldBase):
             raise ValueError(
                 t("form.unique_field_names_in_group", title=self.label or self.name)
             )
+        check_comparisons(self.fields)
         return self
 
 
@@ -490,6 +503,34 @@ def all_options(field: Any) -> List[SelectOption]:
             for option in dependent:
                 options.setdefault(option.value, option)
     return list(options.values())
+
+
+_ORDERED_TYPES = ("number", "date", "datetime-local", "time")
+_TEXT_TYPES = ("text", "email", "password")  # solo se sabe si son iguales
+
+
+def comparison_problem(
+    field: FormFieldBase, rule: FieldComparison, fields: List[Any]
+) -> Optional[str]:
+    """La clave del mensaje si los dos campos no se pueden comparar."""
+    other = next((item for item in fields if item.name == rule.field), None)
+    if other is None or other is field:
+        return "compare.unknown_field"
+    kind = field.field_type_value
+    is_equality = rule.operator in ("equals", "not_equals")
+    if kind != other.field_type_value or not (
+        kind in _ORDERED_TYPES or (is_equality and kind in _TEXT_TYPES)
+    ):
+        return "compare.not_comparable"
+    return None
+
+
+def check_comparisons(fields: List[Any]) -> None:
+    for field in fields:
+        for rule in field.compare_with or []:
+            problem = comparison_problem(field, rule, fields)
+            if problem:
+                raise ValueError(t(problem, name=field.name, other=rule.field))
 
 
 def initial_choices(field: Any) -> Set[str]:

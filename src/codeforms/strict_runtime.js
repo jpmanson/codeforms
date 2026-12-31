@@ -173,7 +173,28 @@ function (config) {
       }
       if (failed) return rule.message;
     }
+    for (var j = 0; j < field.comparisons.length; j++) {
+      if (!compares(field, value, field.comparisons[j], values)) {
+        return field.comparisons[j].message;
+      }
+    }
     return null;
+  }
+
+  // Sin el otro valor no hay nada que comparar
+  function compares(field, value, rule, values) {
+    var limit = values[rule.field];
+    if (isEmpty(limit) || (typeof limit === "number" && isNaN(limit))) return true;
+    if (field.type === "time" || field.type === "datetime-local") {
+      value = withSeconds(value);
+      limit = withSeconds(limit);
+    }
+    return holds({field: "value", operator: rule.operator, value: limit}, {value: value});
+  }
+
+  // Como texto, "10:00" sería menor que "10:00:00"
+  function withSeconds(value) {
+    return /(^|T)\d\d:\d\d$/.test(value) ? value + ":00" : value;
   }
 
   // El tipo se controla solo cuando es seguro: el resto lo controla el servidor, porque

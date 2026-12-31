@@ -15,9 +15,16 @@ from typing import Any, Dict, List, Optional, Set, Tuple, Type, Union
 from pydantic import BaseModel, ValidationError, create_model, model_validator
 from pydantic_core import PydanticCustomError
 
-from codeforms.fields import FormFieldBase, SelectOption, initial_choices
+from codeforms.fields import (
+    FieldComparison,
+    FormFieldBase,
+    SelectOption,
+    initial_choices,
+    input_text,
+)
 from codeforms.files import check_files, is_blank_file
 from codeforms.forms import (
+    ORDERING,
     Form,
     _validate_all_fields,
     _validate_visible_fields,
@@ -145,6 +152,7 @@ def _validate_fields(
     result, errors = {}, []
     shown = _visible_fields(fields, values) if respect_visibility else fields
     parents = _parent_values(shown, values)
+    by_name = {field.name: field for field in shown}
     for field in shown:
         if only is not None and field.name not in only:
             continue
@@ -182,6 +190,12 @@ def _validate_fields(
         else:
             errors.extend(
                 {"field": path, "message": m} for m in _check(field, value, options)
+            )
+            errors.extend(
+                {"field": path, "message": comparison_message(field, rule, other)}
+                for rule in field.compare_with or []
+                for other in [by_name.get(rule.field)]
+                if other and not _compares(field, value, rule, other, parents)
             )
             result[field.name] = value
     return result, errors
@@ -348,6 +362,45 @@ def _check(
 
     errors += [rule.message for rule in field.validation_rules if _fails(rule, value)]
     return errors
+
+
+_PARSERS = {"date": date, "datetime-local": datetime, "time": time}
+
+
+def _compares(
+    field: FormFieldBase,
+    value: Any,
+    rule: FieldComparison,
+    other: FormFieldBase,
+    values: Dict[str, Any],
+) -> bool:
+    limit = values[other.name]
+    try:
+        if other.readonly and limit is not None:  # puede no tener el tipo del campo
+            limit = _parse(other, input_text(limit))
+        if is_empty(limit):
+            return True
+        parser = _PARSERS.get(field.field_type_value)
+        if parser:
+            value, limit = parser.fromisoformat(value), parser.fromisoformat(limit)
+    except ValueError:  # el error es de ese campo, no de la comparación
+        return True
+    if rule.operator in ("equals", "not_equals"):
+        return (value == limit) == (rule.operator == "equals")
+    try:
+        return ORDERING[rule.operator](value, limit)
+    except TypeError:  # una hora con zona y otra sin zona
+        return False
+
+
+def comparison_message(
+    field: FormFieldBase, rule: FieldComparison, other: FormFieldBase
+) -> str:
+    if rule.message:
+        return rule.message
+    is_date = field.field_type_value in _PARSERS and "equals" not in rule.operator
+    key = f"compare.{'date.' if is_date else ''}{rule.operator}"
+    return t(key, other=other.label or other.name)
 
 
 def _check_date(field: FormFieldBase, value: str) -> List[str]:
