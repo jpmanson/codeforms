@@ -1091,6 +1091,7 @@ These can change in a minor version:
 - [x] FastAPI integration (`FormDependency`)
 - [ ] Django bridge (convert to/from a Django `Form`)
 - [x] Import from and export to Camunda / form-js schemas
+- [ ] FEEL expressions and `{{templates}}` in form-js properties, evaluated with the submitted data (labels, default values, limits, `readonly`, options, accepted file types). Today only *Hide if* accepts them; elsewhere the import asks for a fixed value
 - [x] Import **from** JSON Schema
 - [x] Read-only view of the submitted data
 - [ ] PDF export
